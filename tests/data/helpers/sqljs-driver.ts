@@ -61,6 +61,21 @@ class SqlJsExecutor implements SqliteExecutor {
   }
 }
 
+/** Every database opened during a test file, so it can be freed afterwards. */
+const openDatabases = new Set<initSqlJs.Database>();
+
+/** Releases the WASM databases — call from `afterAll` (see tests/setup). */
+export function closeAllTestDatabases(): void {
+  for (const db of openDatabases) {
+    try {
+      db.close();
+    } catch {
+      // Already closed.
+    }
+  }
+  openDatabases.clear();
+}
+
 export interface SqlJsTestDatabase {
   executor: SqliteExecutor;
 }
@@ -73,6 +88,7 @@ export async function createSqlJsExecutor(): Promise<SqlJsTestDatabase> {
 
   const db = new SQL.Database();
   db.exec("PRAGMA foreign_keys = ON;");
+  openDatabases.add(db);
 
   return { executor: new SqlJsExecutor(db) };
 }

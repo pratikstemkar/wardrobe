@@ -9,9 +9,9 @@ There is no account system, no backend, no cloud storage and no telemetry. All
 wardrobe data, photos and preferences stay on the device, and the app is fully
 functional in airplane mode.
 
-> Status: **Phase 2 complete** — foundation, design system, the local SQLite
-> data layer and the app-private image lifecycle. See
-> [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+> Status: **Phase 3 complete** — foundation, design system, the local SQLite
+> data layer, the app-private image lifecycle, and wardrobe CRUD with photo
+> capture. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
 
 ## Stack
 
@@ -86,10 +86,10 @@ Routes live in `src/app/`; all other code lives outside it.
 src/
 ├── app/        # Expo Router screens (thin — no business logic)
 ├── core/       # PURE TypeScript: data types, colour palette (no RN)
-├── data/       # SQLite adapter, migrations, repositories, settings
+├── data/       # SQLite adapter, migrations, repositories, settings, hooks
 ├── files/      # Image lifecycle in app-private storage
 ├── backup/     # ZIP export / import                        (Phase 8)
-├── features/   # Feature modules (screens' UI + hooks)
+├── features/   # Feature modules (wardrobe, add, item forms)
 ├── ui/         # Design-system components
 ├── theme/      # Design tokens + theme provider
 └── lib/        # Small shared utilities

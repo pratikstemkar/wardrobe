@@ -28,7 +28,14 @@
       "expo-font",
       "expo-sqlite",
       "expo-image",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Wardrobe needs access to your photos so you can add clothing items.",
+          "cameraPermission": "Wardrobe uses the camera to photograph clothing items."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

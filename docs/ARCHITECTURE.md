@@ -258,10 +258,11 @@ wardrobe/                             # Expo Router reads routes from src/app
 │   │   ├── row-schemas.ts            # zod validation of raw rows
 │   │   ├── mappers.ts                # row → domain mapping
 │   │   ├── theme-storage.ts          # settings-backed theme persistence
+│   │   ├── hooks/                    # TanStack Query: list/detail/CRUD + keys
 │   │   ├── provider.tsx              # RepositoriesProvider / useRepositories
 │   │   └── use-app-database.ts       # startup bootstrap (open + migrate)
 │   ├── files/                        # image-paths, image-store (adapter seam),
-│   │                                 #   expo-image-store, sweep.ts (ADR-006)
+│   │                                 #   expo-image-store, image-uri, sweep.ts
 │   ├── backup/                       # export.ts, import.ts, manifest.ts, zip.ts
 │   ├── features/                     # today/ wardrobe/ add/ item/ outfit/
 │   │                                 #   builder/ history/ preferences/ settings/

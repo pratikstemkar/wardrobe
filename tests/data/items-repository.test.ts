@@ -165,4 +165,11 @@ describe("items repository", () => {
       "images/items/b.jpg",
     ]);
   });
+
+  it("honours a caller-supplied id so it can match the image file name", async () => {
+    const created = await db.repositories.items.create(item(), { id: "img-42" });
+
+    expect(created.id).toBe("img-42");
+    expect(await db.repositories.items.getById("img-42")).not.toBeNull();
+  });
 });
