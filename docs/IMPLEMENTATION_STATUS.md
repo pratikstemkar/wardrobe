@@ -1,0 +1,168 @@
+# Wardrobe AI — Implementation Status
+
+> Tracker. Legend: ⚪ not started · 🟡 in progress/review · 🟢 done · 🔴 blocked · 🔵 deferred
+> Updated: 2026-10-12 — Phase 0 approved; **Phase 1 complete** (foundation +
+> design system), verified end to end. Next: Phase 2 (database & image
+> filesystem).
+
+## Phase board
+
+| # | Phase | Status | Size | Depends on |
+|---|-------|--------|------|------------|
+| 0 | Repository inspection & planning | 🟡 awaiting approval | S | — |
+| 1 | Foundation & design system | 🟢 done | M | 0 |
+| 2 | Database & image filesystem | ⚪ | M | 1 |
+| 3 | Wardrobe CRUD & photo import | ⚪ | L | 2 |
+| 4 | Recommendation engine | ⚪ | L | 2 |
+| 5 | Today screen & outfit details | ⚪ | M | 3, 4 |
+| 6 | Outfit builder, favorites & history | ⚪ | M | 5 |
+| 7 | Preferences & personalization | ⚪ | S | 5 |
+| 8 | Backup & restore | ⚪ | M | 2 |
+| 9 | On-device AI — deferred post-MVP | 🔵 deferred | L | resume later |
+| 10 | QA & release prep | ⚪ | M | 1–8 |
+
+## Phase 0 — Planning 🟡
+
+- [x] Inspect repository & verify toolchain (empty dir; Node 26.10.0; Bun
+      1.4.2; expo CLI 57.0.28; SDK 57 stable / SDK 58 on RN RC; no Android
+      SDK/Java; git ok)
+- [x] Architecture + ADRs → `ARCHITECTURE.md`
+- [x] Schema + migrations + image lifecycle + backup format → `DATA_MODEL.md`
+- [x] Phased plan + testing strategy + risks → `PLAN.md`
+- [ ] **User approval to start Phase 1** ← current gate
+
+## Phase 1 — Foundation & design system 🟢
+
+Tasks
+- [x] `git init`; scaffold Expo SDK 57 TS app via `bunx create-expo-app` in
+      `/home/pratik/wardrobe`
+- [x] `bunx expo install` pinned dependency set (ARCHITECTURE §5); commit `bun.lock`
+- [x] Strict `tsconfig`; expo-router (`src/app/`) + NativeWind configured
+- [x] Design tokens (`src/theme/tokens.ts`) + theme provider (system/light/dark)
+- [x] Base components: Button, Card, Chip, Input, Sheet, Dialog, EmptyState,
+      Skeleton, Screen, ListItem, ThemeSwitcher
+- [x] 5-tab shell (Today, Wardrobe, Add, History, Profile) + placeholders
+- [x] jest projects: `core` (node) + `app` (jest-expo); docs copied → `docs/`
+
+Acceptance (verified)
+- [x] `bunx expo start` boots (Metro running; `/status` = `packager-status:running`,
+      manifest HTTP 200) and `bunx expo export --platform android` bundles
+      (3650 modules → Hermes bytecode)
+- [x] Theme toggle restyles all tokens; `bun test` 18/18 green,
+      `bunx tsc --noEmit` clean, `bun run lint` clean, `expo-doctor` 21/21
+- [x] Baseline commit
+
+Notes / deviations
+- **Reusables** replaced by in-house components using the same primitives
+  (NativeWind + `class-variance-authority` + `cn`) — avoids a copy-in CLI
+  dependency while keeping the "compatible reusable components" intent.
+- **Custom serif font** deferred (system fonts for now); revisit during the
+  Today/premium-polish work.
+- **react-native-reanimated / gesture-handler** not installed yet — not needed
+  for the static shell; add when animations/interactions require them.
+- **RNTL v14** has a fully async API (`await render(...)` / `await fireEvent…`);
+  tests follow it.
+- **ESLint pinned to v9** — `eslint-plugin-react` (via `eslint-config-expo`) is
+  not yet compatible with ESLint 10.
+- Device-side visual check (tab taps, dark-mode rendering) still needs a real
+  device/emulator; the bundler and component tests cover the rest.
+
+## Phase 2 — Database & image filesystem ⚪
+
+Tasks
+- [ ] Migration runner (`PRAGMA user_version`, per-migration transaction)
+- [ ] Schema v1 (DATA_MODEL §2: 6 tables + indexes + CHECK constraints)
+- [ ] Repositories: items, outfits, history, feedback, weights, settings
+- [ ] zod row/domain schemas in `src/core/types`
+- [ ] Image lifecycle: import (resize+thumb), replace, delete, orphan sweep;
+      relative paths only
+- [ ] Theme provider reads/writes settings repository
+
+Acceptance
+- [ ] Fresh install migrates to v1; upgrade path tested with fixtures
+- [ ] Item delete cascades `outfit_items`; no dangling DB references
+- [ ] Orphan sweep deletes only unreferenced `images/items/<uuid>*` files
+- [ ] Theme persists across restarts; `tests/data` green
+
+## Phase 3 — Wardrobe CRUD & photo import ⚪
+
+Tasks
+- [ ] Wardrobe grid + search + category chips + filters + counts + empty state
+- [ ] Add flow: camera/gallery → preview → RHF+zod attribute form → save
+- [ ] Details: edit, laundry toggle, archive/restore, delete (impact warning)
+- [ ] Manual color swatch picker in the Add/Edit form (no auto-extraction)
+
+Acceptance
+- [ ] End-to-end add/edit/delete offline; grid updates via Query invalidation
+- [ ] Archived/laundry excluded from engine pool; thumbs in grid
+- [ ] Color chosen via manual swatch picker (no auto-extraction)
+
+## Phase 4 — Recommendation engine ⚪
+
+Tasks
+- [ ] Role bucketing + validity rules (top+bottom XOR one_piece; footwear
+      required; ≤2 accessories)
+- [ ] Hard season filter + bounded enumeration (CAP 2000, seeded sampling)
+- [ ] Scoring: 30/20/15/15/10/10 weights; recent-wear penalty; pattern clash
+- [ ] Diversity selection; template explanations; feedback learning
+      (±0.1, clamp [-1,1], decay)
+
+Acceptance
+- [ ] ~40 unit tests green: color, occasion, one-piece, required roles,
+      wear penalty, diversity, feedback, empty wardrobe, determinism,
+      missing-attr neutrality, bounded generation
+- [ ] No RN/Expo imports under `src/core` (lint-enforced)
+
+## Phase 5 — Today & outfit details ⚪
+
+Tasks
+- [ ] Today: 3 recommendations (seed=date+wardrobe hash), regenerate (nonce),
+      occasion selector, save / mark worn
+- [ ] Outfit details: breakdown + explanations, favorite, like/dislike,
+      swap-item with live re-score
+
+Acceptance
+- [ ] Same day ⇒ same 3 outfits across relaunches; regenerate changes them
+- [ ] Mark-worn writes history + snapshot + feedback instantly
+
+## Phase 6 — Builder, favorites & history ⚪
+
+- [ ] Builder: per-role selection, live validity + score preview, save custom
+- [ ] Favorites list; history grouped by date + filters; per-item wear counts
+- [ ] History snapshots render after source item deletion
+
+## Phase 7 — Preferences ⚪
+
+- [ ] Preferred/disliked colors, occasions, formality bias, patterns, season
+- [ ] Persist via settings repo; engine consumes live
+- [ ] Test: "dislike red" demotes red outfits on fixture wardrobe
+
+## Phase 8 — Backup & restore ⚪
+
+- [ ] fflate spike (200-image zip, time/memory bounds)
+- [ ] Export: manifest + data.json + images → share sheet
+- [ ] Import: staging, caps, traversal guard, SHA-256 verify, zod rows,
+      merge / replace-all, single transaction, rollback on failure
+- [ ] Round-trip + hostile-archive tests green
+
+## Phase 9 — On-device AI — 🔵 DEFERRED (post-MVP)
+
+Deferred by user decision (2026-10-12). No AI/recognition code in the current
+build. Research preserved in ARCHITECTURE §10.
+
+- [ ] (future) Hands-on evaluation (executorch / fast-tflite / Vision module)
+- [ ] (future) Go/no-go documented; if go: dev-build flag + model manager
+- [ ] (future) Model-absence path keeps all prior tests green
+
+## Phase 10 — QA & release prep ⚪
+
+- [ ] Full suite green + coverage review
+- [ ] Airplane-mode manual checklist (all core flows)
+- [ ] Performance pass (300-item fixture: grid scroll, engine timing)
+- [ ] app.json polish (name, slug, icons, splash); README; docs sync
+- [ ] Build path decision (Expo Go demo / EAS / local toolchain)
+
+## MVP gate
+
+MVP = all acceptance criteria in PLAN.md §7. Phase 9 (AI) is deferred and
+explicitly excluded; there is no AI dependency anywhere in the MVP.

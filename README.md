@@ -1,0 +1,98 @@
+# Wardrobe
+
+A premium, **local-only, offline-first** wardrobe manager and daily outfit
+recommender built with Expo + React Native.
+
+There is no account system, no backend, no cloud storage and no telemetry. All
+wardrobe data, photos and preferences stay on the device, and the app is fully
+functional in airplane mode.
+
+> Status: **Phase 1 complete** — project foundation and design system.
+> See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+
+## Stack
+
+| Area | Choice |
+|---|---|
+| Platform | Expo SDK 57 · React Native 0.86 · React 19 |
+| Language | TypeScript (strict) |
+| Routing | Expo Router (routes in `src/app/`) |
+| Styling | NativeWind v4 + Tailwind CSS 3 (CSS-variable design tokens) |
+| Icons | lucide-react-native |
+| Validation | Zod |
+| Local data cache | TanStack Query |
+| Forms | React Hook Form |
+| Tooling | **Bun** (install, scripts, tests) · ESLint · Jest |
+| Tests | jest-expo + React Native Testing Library · sql.js (DB, later) |
+
+Planned for later phases: `expo-sqlite`, app-private image storage, ZIP backup
+via `fflate`. On-device AI is deliberately **deferred** (see
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), ADR-008).
+
+## Requirements
+
+- [Bun](https://bun.sh) 1.4+
+- The [Expo Go](https://expo.dev/go) app (SDK 57) on an Android device/emulator
+  for the quickest dev loop
+
+## Getting started
+
+```sh
+bun install
+bun start          # start the Metro dev server (Expo Go)
+```
+
+Then scan the QR code with Expo Go.
+
+## Scripts
+
+| Command | Purpose |
+|---|---|
+| `bun start` | Start the Expo dev server |
+| `bun run android` / `bun run ios` | Start targeting a platform |
+| `bun run lint` | ESLint (`expo lint`) |
+| `bun run typecheck` | `tsc --noEmit` |
+| `bun test` | Run all Jest projects |
+| `bun test:core` | Platform-agnostic logic tests (Node) |
+| `bun test:app` | React Native component tests (jest-expo) |
+
+Run `bun run lint && bun run typecheck && bun test` before considering a task
+done.
+
+## Project structure
+
+Routes live in `src/app/`; all other code lives outside it.
+
+```
+src/
+├── app/        # Expo Router screens (thin — no business logic)
+├── core/       # PURE TypeScript: recommendation engine, colour maths (no RN)
+├── data/       # SQLite, migrations, repositories          (Phase 2)
+├── files/      # Image lifecycle in app-private storage     (Phase 2)
+├── backup/     # ZIP export / import                        (Phase 8)
+├── features/   # Feature modules (screens' UI + hooks)
+├── ui/         # Design-system components
+├── theme/      # Design tokens + theme provider
+└── lib/        # Small shared utilities
+```
+
+### Design system
+
+Colours are defined **once** in `src/theme/tokens.ts` and derived into CSS
+variables consumed by NativeWind utilities (`bg-background`, `text-foreground`,
+`bg-card`, …). The `ThemeProvider` applies the active scheme's variables and
+supports **System / Light / Dark** mode. The same layout and components are used
+for both themes — only token values differ.
+
+## Offline-by-design rules
+
+- No network requests in any core flow.
+- No analytics or telemetry.
+- Backups are local files the user explicitly exports.
+
+## Documentation
+
+- [`docs/PLAN.md`](docs/PLAN.md) — phased implementation plan
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — system design and ADRs
+- [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) — SQLite schema, migrations, backup format
+- [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) — phase tracker

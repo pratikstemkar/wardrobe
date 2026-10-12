@@ -1,0 +1,228 @@
+# Wardrobe AI — Data Model
+
+> Status: Phase 0 proposal. SQLite schema, relationships, migrations, image
+> lifecycle, and backup format. Store **image paths** in SQLite, never blobs.
+
+## 1. Entity overview
+
+```
+clothing_items 1───∞ outfit_items ∞───1 outfits 1───∞ outfit_history
+                                        │
+                                        └───∞ outfit_feedback
+learned_weights (standalone aggregate)   app_settings (key/value)
+```
+
+- `outfits` are immutable-ish containers of item references plus metadata.
+- `outfit_history` is an **append-only wear log** with a denormalized snapshot
+  so history stays displayable even after items/outfits change.
+- `learned_weights` is the derived preference store the engine reads
+  (rebuildable from `outfit_feedback` events if ever corrupted).
+
+## 2. DDL (migration 0001_init)
+
+```sql
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys  = ON;
+
+CREATE TABLE clothing_items (
+  id                 TEXT PRIMARY KEY,                       -- uuid v4
+  name               TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  category           TEXT NOT NULL CHECK (category IN
+                     ('top','bottom','one_piece','outerwear','footwear','accessory')),
+  subcategory        TEXT,                                   -- 't_shirt','jeans','dress','sneakers',…
+  image_path         TEXT NOT NULL,                          -- relative: images/items/<uuid>.jpg
+  thumbnail_path     TEXT,                                   -- relative: images/items/<uuid>.thumb.jpg
+  primary_color      TEXT NOT NULL,                          -- named palette id, e.g. 'navy'
+  primary_color_hex  TEXT NOT NULL DEFAULT '#808080',        -- swatch rendering
+  secondary_colors   TEXT NOT NULL DEFAULT '[]',             -- JSON array<paletteId>
+  pattern            TEXT NOT NULL DEFAULT 'solid' CHECK (pattern IN
+                     ('solid','striped','checked','plaid','floral','graphic','dot','other')),
+  formality          INTEGER NOT NULL DEFAULT 2 CHECK (formality BETWEEN 0 AND 4),
+  seasons            TEXT NOT NULL DEFAULT '["all"]',        -- JSON array<'spring'|'summer'|'autumn'|'winter'|'all'>
+  occasions          TEXT NOT NULL DEFAULT '[]',             -- JSON array<'casual'|'work'|'formal'|'sport'|'party'|'evening'|'travel'>
+  fit                TEXT CHECK (fit IN ('slim','regular','relaxed','oversized')),
+  material           TEXT,
+  status             TEXT NOT NULL DEFAULT 'available' CHECK (status IN
+                     ('available','laundry','archived')),
+  is_favorite        INTEGER NOT NULL DEFAULT 0 CHECK (is_favorite IN (0,1)),
+  created_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX idx_items_status          ON clothing_items(status);
+CREATE INDEX idx_items_category_status ON clothing_items(category, status);
+CREATE INDEX idx_items_color           ON clothing_items(primary_color);
+
+CREATE TABLE outfits (
+  id               TEXT PRIMARY KEY,
+  name             TEXT,                                     -- user-named (optional)
+  source           TEXT NOT NULL CHECK (source IN ('recommended','custom')),
+  is_favorite      INTEGER NOT NULL DEFAULT 0 CHECK (is_favorite IN (0,1)),
+  explanation_json TEXT,                                     -- snapshot of engine explanation
+  created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE outfit_items (
+  outfit_id TEXT NOT NULL REFERENCES outfits(id)        ON DELETE CASCADE,
+  item_id   TEXT NOT NULL REFERENCES clothing_items(id) ON DELETE CASCADE,
+  role      TEXT NOT NULL CHECK (role IN
+            ('top','bottom','one_piece','outerwear','footwear','accessory')),
+  PRIMARY KEY (outfit_id, item_id)
+);
+-- one garment per structural role; accessories may repeat
+CREATE UNIQUE INDEX uq_outfit_single_role
+  ON outfit_items(outfit_id, role) WHERE role <> 'accessory';
+CREATE INDEX idx_outfit_items_item ON outfit_items(item_id);
+
+CREATE TABLE outfit_history (
+  id            TEXT PRIMARY KEY,
+  outfit_id     TEXT NOT NULL REFERENCES outfits(id) ON DELETE CASCADE,
+  worn_date     TEXT NOT NULL,                             -- 'YYYY-MM-DD' (local), for grouping/filter
+  worn_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  season        TEXT,                                      -- context snapshot
+  occasion      TEXT,                                      -- context snapshot
+  snapshot_json TEXT NOT NULL                              -- [{id,name,category,primaryColor,imagePath}]
+);
+CREATE INDEX idx_history_date   ON outfit_history(worn_date);
+CREATE INDEX idx_history_outfit ON outfit_history(outfit_id);
+
+CREATE TABLE outfit_feedback (
+  id         TEXT PRIMARY KEY,
+  outfit_id  TEXT NOT NULL REFERENCES outfits(id) ON DELETE CASCADE,
+  signal     TEXT NOT NULL CHECK (signal IN
+             ('like','dislike','save','worn','regenerate')),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX idx_feedback_outfit ON outfit_feedback(outfit_id);
+
+CREATE TABLE learned_weights (
+  key            TEXT PRIMARY KEY,   -- 'color_pair:navy|beige' (sorted),
+                                     -- 'category_pair:top.t_shirt|bottom.jeans', 'item:<uuid>'
+  weight         REAL NOT NULL DEFAULT 0 CHECK (weight BETWEEN -1 AND 1),
+  evidence_count INTEGER NOT NULL DEFAULT 0,
+  updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE app_settings (
+  key        TEXT PRIMARY KEY,       -- see §4
+  value      TEXT NOT NULL,          -- JSON
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+```
+
+Design notes:
+- **JSON columns** (`secondary_colors`, `seasons`, `occasions`, `snapshot_json`,
+  `explanation_json`, settings values) are validated by zod schemas in
+  `src/core/types` at the repository boundary. Normalized lookup tables were
+  considered and rejected: lists are tiny (≤7 values), never joined on, and the
+  zod layer guarantees integrity. This keeps the schema simple (per "simple
+  over premature abstraction").
+- **Formality** is a 0–4 integer (0 very casual … 4 black-tie) so the engine can
+  use distance math instead of string matching.
+- **`wear_count` is derived**, never stored: `outfit_history ⋈ outfit_items`.
+
+## 3. Migration strategy
+
+- `PRAGMA user_version` holds the schema version (starts at 0).
+- `src/data/migrations/index.ts` exports an ordered list:
+  `{ version: 1, name: '0001_init', sql: string }[]`.
+- Runner (`src/data/db.ts`): open DB → read `user_version` → apply pending
+  migrations **inside one exclusive transaction each** → bump `user_version`
+  per migration. Runs at app start behind the splash gate; UI only renders
+  after success.
+- Rules: migrations are append-only, immutable once released, and every schema
+  change = new file + version. Column additions always carry defaults.
+- Failure handling: any error rolls back that migration; app shows a recovery
+  screen with a "download raw database" escape hatch (never silently wipes).
+- Tests (Phase 2): fresh-db migration reaches expected `user_version`; every
+  table/index exists (`sqlite_master` snapshot test); upgrade path v1→vN with
+  fixture rows preserves data; CHECK constraints reject bad values.
+
+## 4. `app_settings` keys
+
+| Key | Shape (zod) | Purpose |
+|---|---|---|
+| `theme.mode` | `'system' \| 'light' \| 'dark'` | Theme selection (default `system`) |
+| `prefs.style` | `{ preferredColors: string[], dislikedColors: string[], occasions: Occasion[], formalityBias: -1|0|1, preferredPatterns: string[] }` | Engine style input |
+| `prefs.season` | `{ hemisphere: 'north' \| 'south', mode: 'auto' \| Season }` | Season resolution |
+| `engine.config` | `{ weights: { color, occasion, style, season, variety, learned } }` | Optional weight overrides (defaults from ARCHITECTURE §7.3) |
+| `backup.meta` | `{ lastExportAt: string \| null }` | Remind user to back up |
+| `ai.model` | `{ state: 'none' \| 'downloading' \| 'ready', id?: string, sizeBytes?: number }` | **Reserved — deferred** (no AI in current build; key defined for forward compatibility) |
+
+## 5. Filesystem image lifecycle
+
+Storage layout (app-private `FileSystem.Paths.document`):
+
+```
+<document>/images/items/<uuid>.jpg         # full (≤1600px, JPEG q0.8)
+<document>/images/items/<uuid>.thumb.jpg   # grid thumb (≤512px, JPEG q0.75)
+```
+
+| Operation | Sequence |
+|---|---|
+| **Import** | picker → manipulator resize to cache temp → DB `INSERT` in tx → move temp → final path + generate thumb → on tx failure delete temp |
+| **Replace image** | new temp → DB `UPDATE image_path` in tx → move new in → delete old file **after commit** |
+| **Delete item** | DB tx (`DELETE`; cascades `outfit_items`; history keeps snapshot) → commit → best-effort delete of both files (failures logged, not fatal) |
+| **Startup sweep** | after migrations, async: delete files matching `images/items/<uuid>*.jpg` not referenced in DB. Guarded by pattern so nothing else is ever touched |
+| **Path safety** | DB stores **relative paths only**; resolved at runtime (iOS container UUID changes across reinstalls/updates) |
+
+Consistency invariant: a DB row never references a file outside
+`images/items/`; deleting an item can never leave a dangling **reference**
+(file-first deletion is forbidden — always DB-first, file-second).
+
+## 6. Backup & restore design
+
+### Format — single ZIP (fflate, pure JS; see ARCHITECTURE ADR-005)
+
+```
+wardrobe-backup-YYYYMMDD-HHmm.zip
+├── manifest.json
+├── data.json
+└── images/<uuid>.jpg (+ .thumb.jpg optional)
+```
+
+`manifest.json` (zod-validated):
+```json
+{
+  "format": "wardrobe-backup",
+  "formatVersion": 1,
+  "schemaVersion": 1,
+  "appVersion": "0.1.0",
+  "createdAt": "2026-10-12T00:00:00.000Z",
+  "counts": { "items": 0, "outfits": 0, "history": 0 },
+  "images": [{ "path": "images/<uuid>.jpg", "sha256": "…" }]
+}
+```
+`data.json`: full dump of all tables as row arrays. JSON (not raw `.db`) so
+backups survive schema evolution: import runs versioned **data migrators**
+(`formatVersion` → current) before insert.
+
+### Export process
+1. Read all tables → `data.json`; write manifest with per-image SHA-256
+   (expo-crypto).
+2. Zip `manifest.json` + `data.json` + referenced images via fflate.
+3. Write to cache dir → `expo-sharing` share sheet. Update `backup.meta`.
+
+### Import process (atomic, validated)
+1. `expo-document-picker` → copy ZIP into cache staging dir.
+2. Unzip (fflate) **in memory/streaming to staging** with caps: manifest ≤ 1 MB,
+   `data.json` ≤ 50 MB, ≤ 5000 images, ≤ 20 MB each.
+3. Validate manifest with zod; reject `formatVersion > current` with a clear
+   "backup is from a newer app version" error.
+4. **Path-traversal guard**: image entry names must match
+   `^images/[A-Za-z0-9-]+(\.thumb)?\.jpg$`; anything else aborts the import.
+5. Verify SHA-256 of every staged image against the manifest.
+6. Run data migrators (if `formatVersion < current`) → zod-validate every row.
+7. **Duplicate policy** (user chooses): `merge` (skip rows whose id exists;
+   report counts) or `replace-all` (wipe + restore, double-confirmed).
+8. One DB transaction for all inserts → copy staged images into
+   `images/items/` (never overwriting existing ids under `merge`) → commit →
+   cleanup staging. Any failure ⇒ rollback DB + delete staged files.
+
+### Compatibility & recovery
+- `formatVersion` bumps only on breaking layout changes; per-version migrators
+  keep older backups restorable.
+- Import never trusts values: all inserts go through the same zod + CHECK
+  constraints as the live app.
+- Recommended (Phase 8): pre-restore automatic safety export when using
+  `replace-all`.

@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Design tokens (ARCHITECTURE §9).
+ * Light theme is the :root default; dark theme overrides under .dark:root.
+ * Values are space-separated RGB channels so Tailwind can apply opacity.
+ */
+@layer base {
+  :root {
+    --c-background: 250 247 242;
+    --c-foreground: 28 25 23;
+    --c-card: 255 255 255;
+    --c-muted: 243 239 232;
+    --c-muted-foreground: 107 102 96;
+    --c-border: 229 223 213;
+    --c-primary: 185 132 32;
+    --c-primary-foreground: 255 255 255;
+    --c-destructive: 194 72 47;
+    --c-success: 78 122 61;
+  }
+
+  .dark:root {
+    --c-background: 18 17 16;
+    --c-foreground: 245 241 234;
+    --c-card: 28 27 26;
+    --c-muted: 38 37 36;
+    --c-muted-foreground: 168 162 158;
+    --c-border: 51 48 45;
+    --c-primary: 217 164 65;
+    --c-primary-foreground: 18 17 16;
+    --c-destructive: 224 101 79;
+    --c-success: 127 166 106;
+  }
+}
