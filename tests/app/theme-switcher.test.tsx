@@ -2,13 +2,15 @@ import { fireEvent, render } from "@testing-library/react-native";
 
 import { ThemeSwitcher } from "@/ui/theme-switcher";
 
+import { mockColors } from "./theme-mock";
+
 const mockSetMode = jest.fn();
 
 jest.mock("@/theme", () => ({
   useTheme: () => ({
     mode: "system",
     scheme: "light",
-    colors: require("./theme-mock").mockColors,
+    colors: mockColors,
     vars: {},
     setMode: mockSetMode,
   }),

@@ -1,0 +1,154 @@
+import type { NewClothingItemInput } from "@/core/types/clothing";
+
+import { createTestDatabase, type TestDatabase } from "./helpers/test-db";
+
+async function seedWardrobe(db: TestDatabase) {
+  const create = (overrides: Partial<NewClothingItemInput>) =>
+    db.repositories.items.create({
+      name: "Piece",
+      category: "top",
+      imagePath: "images/items/piece.jpg",
+      primaryColor: "white",
+      ...overrides,
+    });
+
+  const top = await create({ name: "Tee", category: "top" });
+  const bottom = await create({ name: "Jeans", category: "bottom", primaryColor: "denim" });
+  const shoes = await create({ name: "Sneakers", category: "footwear" });
+  return { top, bottom, shoes };
+}
+
+describe("outfits repository", () => {
+  let db: TestDatabase;
+
+  beforeEach(async () => {
+    db = await createTestDatabase();
+  });
+
+  it("creates an outfit with its garments", async () => {
+    const { top, bottom, shoes } = await seedWardrobe(db);
+
+    const outfit = await db.repositories.outfits.create({
+      source: "custom",
+      items: [
+        { itemId: top.id, role: "top" },
+        { itemId: bottom.id, role: "bottom" },
+        { itemId: shoes.id, role: "footwear" },
+      ],
+    });
+
+    expect(outfit.source).toBe("custom");
+    expect(outfit.items).toHaveLength(3);
+    expect(outfit.items.map((i) => i.role).sort()).toEqual(["bottom", "footwear", "top"]);
+    expect(outfit.isFavorite).toBe(false);
+  });
+
+  it("returns null for an unknown outfit", async () => {
+    expect(await db.repositories.outfits.getById("missing")).toBeNull();
+  });
+
+  it("rejects two garments in the same structural role", async () => {
+    const { top, shoes } = await seedWardrobe(db);
+    const extraTop = await db.repositories.items.create({
+      name: "Shirt",
+      category: "top",
+      imagePath: "images/items/shirt.jpg",
+      primaryColor: "navy",
+    });
+
+    await expect(
+      db.repositories.outfits.create({
+        items: [
+          { itemId: top.id, role: "top" },
+          { itemId: extraTop.id, role: "top" },
+          { itemId: shoes.id, role: "footwear" },
+        ],
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("rejects an outfit referencing a missing item", async () => {
+    await expect(
+      db.repositories.outfits.create({ items: [{ itemId: "ghost", role: "top" }] }),
+    ).rejects.toThrow();
+  });
+
+  it("filters by source and favourites", async () => {
+    const { top, shoes } = await seedWardrobe(db);
+    const custom = await db.repositories.outfits.create({
+      source: "custom",
+      items: [{ itemId: top.id, role: "top" }],
+    });
+    const recommended = await db.repositories.outfits.create({
+      source: "recommended",
+      items: [{ itemId: shoes.id, role: "footwear" }],
+    });
+
+    expect((await db.repositories.outfits.list({ source: "custom" })).map((o) => o.id)).toEqual([
+      custom.id,
+    ]);
+
+    await db.repositories.outfits.setFavorite(custom.id, true);
+    expect((await db.repositories.outfits.list({ favoriteOnly: true })).map((o) => o.id)).toEqual([
+      custom.id,
+    ]);
+    expect(recommended.id).not.toBe(custom.id);
+  });
+
+  it("round-trips an explanation snapshot", async () => {
+    const { top } = await seedWardrobe(db);
+    const outfit = await db.repositories.outfits.create({
+      items: [{ itemId: top.id, role: "top" }],
+    });
+
+    const explanation = {
+      total: 0.82,
+      factors: [
+        { factor: "color", score: 0.9, weight: 0.3, message: "Navy and beige pair well." },
+      ],
+    };
+
+    await db.repositories.outfits.setExplanation(outfit.id, explanation);
+
+    const reloaded = await db.repositories.outfits.getById(outfit.id);
+    expect(reloaded?.explanation).toEqual(explanation);
+  });
+
+  it("replaces garments atomically", async () => {
+    const { top, bottom, shoes } = await seedWardrobe(db);
+    const outfit = await db.repositories.outfits.create({
+      items: [
+        { itemId: top.id, role: "top" },
+        { itemId: bottom.id, role: "bottom" },
+      ],
+    });
+
+    await db.repositories.outfits.replaceItems(outfit.id, [
+      { itemId: top.id, role: "top" },
+      { itemId: shoes.id, role: "footwear" },
+    ]);
+
+    const reloaded = await db.repositories.outfits.getById(outfit.id);
+    expect(reloaded?.items.map((i) => i.itemId).sort()).toEqual([top.id, shoes.id].sort());
+  });
+
+  it("cascades history and feedback when an outfit is deleted", async () => {
+    const { top } = await seedWardrobe(db);
+    const outfit = await db.repositories.outfits.create({
+      items: [{ itemId: top.id, role: "top" }],
+    });
+
+    await db.repositories.history.record({
+      outfitId: outfit.id,
+      wornDate: "2026-10-12",
+      wornAt: "2026-10-12T09:00:00.000Z",
+      snapshot: [],
+    });
+    await db.repositories.feedback.record({ outfitId: outfit.id, signal: "like" });
+
+    await db.repositories.outfits.remove(outfit.id);
+
+    expect(await db.repositories.history.list()).toHaveLength(0);
+    expect(await db.repositories.feedback.listByOutfit(outfit.id)).toHaveLength(0);
+  });
+});

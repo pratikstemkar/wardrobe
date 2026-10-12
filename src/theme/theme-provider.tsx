@@ -11,7 +11,7 @@ import { useColorScheme as useSystemColorScheme } from "react-native";
 import { useColorScheme as useNativeWindColorScheme, vars } from "nativewind";
 
 import { resolveScheme, type ThemeMode, type ThemeScheme } from "./resolve-scheme";
-import { themeStorage } from "./theme-storage";
+import { themeStorage, type ThemeStorage } from "./theme-storage";
 import { paletteFor, themeVarsFor, type Palette } from "./tokens";
 
 export interface ThemeContextValue {
@@ -28,7 +28,16 @@ export interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+export interface ThemeProviderProps {
+  children: ReactNode;
+  /**
+   * Persistence for the theme choice. Defaults to the in-memory Phase 1 stub;
+   * the app passes the SQLite-backed storage once the database is open.
+   */
+  storage?: ThemeStorage;
+}
+
+export function ThemeProvider({ children, storage = themeStorage }: ThemeProviderProps) {
   const { colorScheme, setColorScheme } = useNativeWindColorScheme();
   const systemScheme = useSystemColorScheme();
   const [mode, setModeState] = useState<ThemeMode>("system");
@@ -39,10 +48,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setColorScheme(mode);
   }, [mode, setColorScheme]);
 
-  // Restore the persisted preference (in-memory until Phase 2).
+  // Restore the persisted preference (SQLite-backed once Phase 2 is wired).
   useEffect(() => {
     let active = true;
-    void themeStorage.get().then((stored) => {
+    void storage.get().then((stored) => {
       if (active && stored) {
         setModeState(stored);
       }
@@ -50,14 +59,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [storage]);
 
   const scheme = resolveScheme(mode, colorScheme ?? systemScheme);
 
-  const setMode = useCallback((next: ThemeMode) => {
-    setModeState(next);
-    void themeStorage.set(next);
-  }, []);
+  const setMode = useCallback(
+    (next: ThemeMode) => {
+      setModeState(next);
+      void storage.set(next);
+    },
+    [storage],
+  );
 
   const value = useMemo<ThemeContextValue>(
     () => ({
