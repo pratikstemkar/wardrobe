@@ -1,10 +1,10 @@
 # Wardrobe AI — Implementation Status
 
 > Tracker. Legend: ⚪ not started · 🟡 in progress/review · 🟢 done · 🔴 blocked · 🔵 deferred
-> Updated: 2026-10-12 — **Phases 1–4 complete** (foundation + design system;
+> Updated: 2026-10-12 — **Phases 1–5 complete** (foundation + design system;
 > SQLite data layer + image lifecycle; wardrobe CRUD & photo import; the
-> deterministic recommendation engine), verified end to end. Next: Phase 5
-> (Today screen & outfit details).
+> deterministic recommendation engine; Today + outfit details), verified end to
+> end. Next: Phase 6 (outfit builder, favourites & history).
 
 ## Phase board
 
@@ -15,7 +15,7 @@
 | 2 | Database & image filesystem | 🟢 done | M | 1 |
 | 3 | Wardrobe CRUD & photo import | 🟢 done | L | 2 |
 | 4 | Recommendation engine | 🟢 done | L | 2 |
-| 5 | Today screen & outfit details | ⚪ | M | 3, 4 |
+| 5 | Today screen & outfit details | 🟢 done | M | 3, 4 |
 | 6 | Outfit builder, favorites & history | ⚪ | M | 5 |
 | 7 | Preferences & personalization | ⚪ | S | 5 |
 | 8 | Backup & restore | ⚪ | M | 2 |
@@ -165,17 +165,38 @@ Notes / deviations
   combinations take the full tiered penalty, so favourites stay usable.
 - The engine is not yet wired into a screen — Phase 5 (Today) consumes it.
 
-## Phase 5 — Today & outfit details ⚪
+## Phase 5 — Today & outfit details 🟢
 
 Tasks
-- [ ] Today: 3 recommendations (seed=date+wardrobe hash), regenerate (nonce),
-      occasion selector, save / mark worn
-- [ ] Outfit details: breakdown + explanations, favorite, like/dislike,
+- [x] Today: 3 recommendations seeded by (date, wardrobe hash, nonce),
+      regenerate, occasion selector, save / mark worn
+- [x] Outfit details: garment list, full explanation, favourite, like/dislike,
       swap-item with live re-score
+- [x] Per-day plan persisted in `app_settings` (`today.plan`: date, nonce,
+      occasion) so the day's outfits survive a relaunch
+- [x] Saving a recommendation is idempotent (`outfits.findByItemIds`)
+- [x] Feedback nudges the learned weights (±0.1 per outfit key), closing the
+      personalisation loop
+- [x] Skeleton, empty-wardrobe and "not enough pieces" states
 
-Acceptance
-- [ ] Same day ⇒ same 3 outfits across relaunches; regenerate changes them
-- [ ] Mark-worn writes history + snapshot + feedback instantly
+Acceptance (verified)
+- [x] Same day ⇒ same outfits across relaunches: the seed is deterministic and
+      the nonce/occasion are stored per day (`resolveTodayPlan` is unit tested)
+- [x] Regenerate bumps the nonce and produces different outfits
+      (`tests/core/engine/recommend.test.ts`)
+- [x] Mark-worn writes history + snapshot + feedback + weights instantly, and
+      invalidates the recommendation query (covered by
+      `tests/app/today-actions.test.tsx`)
+- [x] 240 tests green (31 suites), `tsc --noEmit` + `expo lint` clean,
+      `expo export` bundles (7.6 MB)
+
+Notes / deviations
+- The stored explanation now carries `context` (occasion + season) so an outfit
+  can be re-scored consistently after a swap.
+- Live re-scoring uses the engine directly in the app layer
+  (`useScoringContext`), so a swap updates the score and reasons immediately.
+- Individual-item wear penalties are gentle, so the same core pieces can recur
+  across the three suggestions while the combinations differ.
 
 ## Phase 6 — Builder, favorites & history ⚪
 

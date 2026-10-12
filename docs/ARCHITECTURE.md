@@ -265,8 +265,8 @@ wardrobe/                             # Expo Router reads routes from src/app
 │   ├── files/                        # image-paths, image-store (adapter seam),
 │   │                                 #   expo-image-store, image-uri, sweep.ts
 │   ├── backup/                       # export.ts, import.ts, manifest.ts, zip.ts
-│   ├── features/                     # today/ wardrobe/ add/ item/ outfit/
-│   │                                 #   builder/ history/ preferences/ settings/
+│   ├── features/                     # wardrobe/ add/ item/ outfit/ today/ engine
+│   │                                 #   (builder/ history/ preferences: Ph. 6-7)
 │   ├── ui/                           # design system (NativeWind + cva + cn)
 │   ├── theme/                        # tokens.ts, resolve-scheme.ts, provider
 │   ├── lib/                          # cn, ids, dates
