@@ -1,5 +1,7 @@
 # Wardrobe
 
+[![CI](https://github.com/pratikstemkar/wardrobe/actions/workflows/ci.yml/badge.svg)](https://github.com/pratikstemkar/wardrobe/actions/workflows/ci.yml)
+
 A premium, **local-only, offline-first** wardrobe manager and daily outfit
 recommender built with Expo + React Native.
 
@@ -68,6 +70,13 @@ Then scan the QR code with Expo Go.
 
 Run `bun run lint && bun run typecheck && bun test` before considering a task
 done.
+
+### Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull
+request (and pushes to `main`): installs with a frozen lockfile, then lints,
+typechecks and tests on Bun. Checks run in a plain Node environment — no
+device, no emulator and no network.
 
 ## Project structure
 
