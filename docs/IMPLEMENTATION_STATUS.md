@@ -1,9 +1,10 @@
 # Wardrobe AI — Implementation Status
 
 > Tracker. Legend: ⚪ not started · 🟡 in progress/review · 🟢 done · 🔴 blocked · 🔵 deferred
-> Updated: 2026-10-12 — **Phases 1–3 complete** (foundation + design system;
-> SQLite data layer + image lifecycle; wardrobe CRUD & photo import), verified
-> end to end. Next: Phase 4 (recommendation engine).
+> Updated: 2026-10-12 — **Phases 1–4 complete** (foundation + design system;
+> SQLite data layer + image lifecycle; wardrobe CRUD & photo import; the
+> deterministic recommendation engine), verified end to end. Next: Phase 5
+> (Today screen & outfit details).
 
 ## Phase board
 
@@ -13,7 +14,7 @@
 | 1 | Foundation & design system | 🟢 done | M | 0 |
 | 2 | Database & image filesystem | 🟢 done | M | 1 |
 | 3 | Wardrobe CRUD & photo import | 🟢 done | L | 2 |
-| 4 | Recommendation engine | ⚪ | L | 2 |
+| 4 | Recommendation engine | 🟢 done | L | 2 |
 | 5 | Today screen & outfit details | ⚪ | M | 3, 4 |
 | 6 | Outfit builder, favorites & history | ⚪ | M | 5 |
 | 7 | Preferences & personalization | ⚪ | S | 5 |
@@ -130,21 +131,39 @@ Notes / deviations
   both projects run together; `--detectOpenHandles` reports nothing and the run
   exits 0. sql.js databases are now explicitly closed after each test file.
 
-## Phase 4 — Recommendation engine ⚪
+## Phase 4 — Recommendation engine 🟢
 
 Tasks
-- [ ] Role bucketing + validity rules (top+bottom XOR one_piece; footwear
-      required; ≤2 accessories)
-- [ ] Hard season filter + bounded enumeration (CAP 2000, seeded sampling)
-- [ ] Scoring: 30/20/15/15/10/10 weights; recent-wear penalty; pattern clash
-- [ ] Diversity selection; template explanations; feedback learning
-      (±0.1, clamp [-1,1], decay)
+- [x] Role bucketing + validity rules (top+bottom XOR one_piece; footwear
+      required; ≤2 accessories; optional outerwear)
+- [x] Hard season filter (auto by hemisphere or explicit) + bounded enumeration
+      (CAP 2000, seeded shuffle, accessory pool cap)
+- [x] Scoring: 30/20/15/15/10/10 weights; recent-wear multiplier; pattern clash
+      penalty; missing attributes → neutral 0.5
+- [x] Diversity selection with progressive rule relaxation
+- [x] Template explanations built from the real scoring factors (no LLM)
+- [x] Feedback learning primitives (±0.1 step, clamp [-1,1], decay ×0.98,
+      outfit weight keys)
+- [x] Seeded RNG (mulberry32) + seed helper so a day's outfits are stable
 
-Acceptance
-- [ ] ~40 unit tests green: color, occasion, one-piece, required roles,
-      wear penalty, diversity, feedback, empty wardrobe, determinism,
-      missing-attr neutrality, bounded generation
-- [ ] No RN/Expo imports under `src/core` (lint-enforced)
+Acceptance (verified)
+- [x] ~50 engine tests plus learning coverage — 213 tests green overall
+      (26 suites): colour/pattern compatibility, occasion + formality,
+      one-piece outfits, required roles, wear penalty, diversity, feedback,
+      empty wardrobe, determinism, missing-attribute neutrality, bounded
+      generation, season resolution, providers
+- [x] No React Native / Expo imports under `src/core` (lint-enforced; the
+      engine runs in a plain Node Jest project)
+- [x] `tsc --noEmit` + `expo lint` clean, `expo export` bundles (7.5 MB)
+
+Notes / deviations
+- Colour compatibility is family-based with a small explicit pair table rather
+  than CIELAB distance — more explainable and deterministic.
+- Diversity rejects a repeat of the same top first; the same bottom *and*
+  footwear is a secondary, stricter rule.
+- Individual-item wear is penalised only gently (floor 0.85) while whole
+  combinations take the full tiered penalty, so favourites stay usable.
+- The engine is not yet wired into a screen — Phase 5 (Today) consumes it.
 
 ## Phase 5 — Today & outfit details ⚪
 

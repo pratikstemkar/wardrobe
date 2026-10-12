@@ -245,10 +245,11 @@ wardrobe/                             # Expo Router reads routes from src/app
 │   │   ├── preferences.tsx           # Preferences screen
 │   │   └── settings.tsx              # Settings (theme, backup, data)
 │   ├── core/                         # PURE TS (ADR-007)
-│   │   ├── types/                    # ClothingItem, Outfit, enums, zod schemas
-│   │   ├── color/palette.ts          # named colours (compat matrix: Phase 4)
-│   │   ├── learning.ts               # weight keys, clamp, combo keys
-│   │   └── engine/                   # generate/score/diversity/explain (Ph. 4)
+│   │   ├── types/                    # ClothingItem, Outfit, enums, labels, zod
+│   │   ├── color/                    # palette.ts + compatibility.ts (colour+pattern)
+│   │   ├── learning.ts               # weight keys, clamp, decay, outfit keys
+│   │   └── engine/                   # recommend, roles, score, diversity, explain,
+│   │                                 #   season, rng, config, providers
 │   ├── data/
 │   │   ├── sql.ts                    # SqliteExecutor seam (expo-sqlite | sql.js)
 │   │   ├── database.ts               # expo-sqlite adapter, pragmas, migrate
