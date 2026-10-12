@@ -9,9 +9,10 @@ There is no account system, no backend, no cloud storage and no telemetry. All
 wardrobe data, photos and preferences stay on the device, and the app is fully
 functional in airplane mode.
 
-> Status: **Phase 3 complete** — foundation, design system, the local SQLite
-> data layer, the app-private image lifecycle, and wardrobe CRUD with photo
-> capture. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+> Status: **Phase 4 complete** — foundation, design system, the local SQLite
+> data layer, the app-private image lifecycle, wardrobe CRUD with photo
+> capture, and the deterministic offline recommendation engine. See
+> [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
 
 ## Stack
 
@@ -32,6 +33,23 @@ functional in airplane mode.
 Planned for later phases: ZIP backup via `fflate`. On-device AI is
 deliberately **deferred** (see
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), ADR-008).
+
+## Recommendation engine
+
+`src/core/engine` is deterministic and platform-free (no React Native or Expo
+imports), so it runs in a plain Node test suite. Same wardrobe + same seed ⇒
+same outfits:
+
+- **Bounded generation** — every valid combination when the wardrobe is small,
+  at most 2000 candidates otherwise, walked through a seeded shuffle.
+- **Scoring** — colour compatibility 30%, occasion/formality 20%, style
+  preferences 15%, season 15%, variety 10%, learned preferences 10%, with a
+  tiered penalty for recently worn combinations and a clash penalty for two
+  bold patterns. Missing attributes score neutral (0.5) rather than failing.
+- **Diversity** — the three outfits avoid repeating the same top, relaxing
+  rules only when the wardrobe cannot supply more.
+- **Explanations** — human-readable reasons generated from the actual scoring
+  factors (no LLM), e.g. "Navy and beige work well together."
 
 ## Offline data
 
@@ -85,7 +103,7 @@ Routes live in `src/app/`; all other code lives outside it.
 ```
 src/
 ├── app/        # Expo Router screens (thin — no business logic)
-├── core/       # PURE TypeScript: data types, colour palette (no RN)
+├── core/       # PURE TypeScript: types, colour rules, recommendation engine
 ├── data/       # SQLite adapter, migrations, repositories, settings, hooks
 ├── files/      # Image lifecycle in app-private storage
 ├── backup/     # ZIP export / import                        (Phase 8)

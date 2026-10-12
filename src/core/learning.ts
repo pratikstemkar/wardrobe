@@ -1,3 +1,4 @@
+import type { ClothingItem } from "./types/clothing";
 import type { ColorId } from "./color/palette";
 
 /**
@@ -44,4 +45,39 @@ export function itemKey(itemId: string): string {
 /** Stable key identifying a specific set of garments, order-independent. */
 export function comboKey(itemIds: readonly string[]): string {
   return [...itemIds].sort().join("+");
+}
+
+/** Decay applied to learned weights so old feedback fades (ARCHITECTURE §7.6). */
+export const LEARNING_DECAY = 0.98;
+
+/** Applies a feedback signal to a weight, clamped to [-1, 1]. */
+export function weightForSignal(
+  current: number,
+  signal: string,
+  step: number = LEARNING_STEP,
+): number {
+  return clampWeight(current + signForSignal(signal) * step);
+}
+
+/** Multiplies a weight towards zero (lazy decay). */
+export function decayWeight(current: number, factor: number = LEARNING_DECAY): number {
+  return clampWeight(current * factor);
+}
+
+/** Every learned-weight key an outfit contributes feedback to. */
+export function outfitWeightKeys(items: readonly ClothingItem[]): string[] {
+  const keys = new Set<string>();
+
+  for (const item of items) {
+    keys.add(itemKey(item.id));
+  }
+
+  for (let i = 0; i < items.length; i += 1) {
+    for (let j = i + 1; j < items.length; j += 1) {
+      keys.add(colorPairKey(items[i].primaryColor, items[j].primaryColor));
+      keys.add(categoryPairKey(items[i].category, items[j].category));
+    }
+  }
+
+  return [...keys];
 }
