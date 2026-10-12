@@ -246,26 +246,34 @@ wardrobe/                             # Expo Router reads routes from src/app
 │   │   └── settings.tsx              # Settings (theme, backup, data)
 │   ├── core/                         # PURE TS (ADR-007)
 │   │   ├── types/                    # ClothingItem, Outfit, enums, zod schemas
-│   │   ├── color/                    # palette data, compatibility matrix
-│   │   └── engine/                   # generate.ts, score.ts, diversity.ts,
-│   │                                 #   explain.ts, learning.ts, rng.ts
+│   │   ├── color/palette.ts          # named colours (compat matrix: Phase 4)
+│   │   ├── learning.ts               # weight keys, clamp, combo keys
+│   │   └── engine/                   # generate/score/diversity/explain (Ph. 4)
 │   ├── data/
-│   │   ├── db.ts                     # open + migrate (PRAGMA user_version)
-│   │   ├── migrations/               # 0001_init.sql …, index.ts runner list
-│   │   └── repositories/             # items.ts, outfits.ts, history.ts,
-│   │                                 #   feedback.ts, weights.ts, settings.ts
-│   ├── files/images.ts               # image lifecycle (ADR-006)
+│   │   ├── sql.ts                    # SqliteExecutor seam (expo-sqlite | sql.js)
+│   │   ├── database.ts               # expo-sqlite adapter, pragmas, migrate
+│   │   ├── migrations/               # 0001-init.ts + runner.ts (user_version)
+│   │   ├── repositories/             # items, outfits, history, feedback,
+│   │   │                             #   weights, settings
+│   │   ├── row-schemas.ts            # zod validation of raw rows
+│   │   ├── mappers.ts                # row → domain mapping
+│   │   ├── theme-storage.ts          # settings-backed theme persistence
+│   │   ├── provider.tsx              # RepositoriesProvider / useRepositories
+│   │   └── use-app-database.ts       # startup bootstrap (open + migrate)
+│   ├── files/                        # image-paths, image-store (adapter seam),
+│   │                                 #   expo-image-store, sweep.ts (ADR-006)
 │   ├── backup/                       # export.ts, import.ts, manifest.ts, zip.ts
 │   ├── features/                     # today/ wardrobe/ add/ item/ outfit/
 │   │                                 #   builder/ history/ preferences/ settings/
 │   ├── ui/                           # design system (NativeWind + cva + cn)
 │   ├── theme/                        # tokens.ts, resolve-scheme.ts, provider
-│   ├── lib/                          # cn, ids, dates, result types, logging
+│   ├── lib/                          # cn, ids, dates
 │   └── types/                        # ambient type declarations
 ├── tests/
-│   ├── core/                         # engine + color + tokens (node)
+│   ├── core/                         # tokens + resolve-scheme (node)
 │   ├── data/                         # migrations + repositories (sql.js)
-│   ├── backup/                       # round-trip (node)
+│   ├── files/                        # image paths + image store (node)
+│   ├── backup/                       # round-trip (node, Phase 8)
 │   └── app/                          # RNTL component tests (jest-expo)
 ├── docs/                             # planning docs
 ├── assets/                           # icons, splash

@@ -1,5 +1,7 @@
 # Wardrobe
 
+[![CI](https://github.com/pratikstemkar/wardrobe/actions/workflows/ci.yml/badge.svg)](https://github.com/pratikstemkar/wardrobe/actions/workflows/ci.yml)
+
 A premium, **local-only, offline-first** wardrobe manager and daily outfit
 recommender built with Expo + React Native.
 
@@ -7,8 +9,9 @@ There is no account system, no backend, no cloud storage and no telemetry. All
 wardrobe data, photos and preferences stay on the device, and the app is fully
 functional in airplane mode.
 
-> Status: **Phase 1 complete** — project foundation and design system.
-> See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+> Status: **Phase 2 complete** — foundation, design system, the local SQLite
+> data layer and the app-private image lifecycle. See
+> [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
 
 ## Stack
 
@@ -21,13 +24,22 @@ functional in airplane mode.
 | Icons | lucide-react-native |
 | Validation | Zod |
 | Local data cache | TanStack Query |
+| Local database | expo-sqlite (raw SQL + `PRAGMA user_version` migrations) |
 | Forms | React Hook Form |
 | Tooling | **Bun** (install, scripts, tests) · ESLint · Jest |
 | Tests | jest-expo + React Native Testing Library · sql.js (DB, later) |
 
-Planned for later phases: `expo-sqlite`, app-private image storage, ZIP backup
-via `fflate`. On-device AI is deliberately **deferred** (see
+Planned for later phases: ZIP backup via `fflate`. On-device AI is
+deliberately **deferred** (see
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), ADR-008).
+
+## Offline data
+
+All wardrobe data lives in an app-private SQLite database (`expo-sqlite`),
+migrated with `PRAGMA user_version`. Photos are stored as files under the
+app's document directory; SQLite stores relative paths only. The data layer
+talks to a small `SqliteExecutor` interface, so repositories and migrations are
+unit-tested in Node against `sql.js` — no device required.
 
 ## Requirements
 
@@ -59,6 +71,13 @@ Then scan the QR code with Expo Go.
 Run `bun run lint && bun run typecheck && bun test` before considering a task
 done.
 
+### Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull
+request (and pushes to `main`): installs with a frozen lockfile, then lints,
+typechecks and tests on Bun. Checks run in a plain Node environment — no
+device, no emulator and no network.
+
 ## Project structure
 
 Routes live in `src/app/`; all other code lives outside it.
@@ -66,9 +85,9 @@ Routes live in `src/app/`; all other code lives outside it.
 ```
 src/
 ├── app/        # Expo Router screens (thin — no business logic)
-├── core/       # PURE TypeScript: recommendation engine, colour maths (no RN)
-├── data/       # SQLite, migrations, repositories          (Phase 2)
-├── files/      # Image lifecycle in app-private storage     (Phase 2)
+├── core/       # PURE TypeScript: data types, colour palette (no RN)
+├── data/       # SQLite adapter, migrations, repositories, settings
+├── files/      # Image lifecycle in app-private storage
 ├── backup/     # ZIP export / import                        (Phase 8)
 ├── features/   # Feature modules (screens' UI + hooks)
 ├── ui/         # Design-system components

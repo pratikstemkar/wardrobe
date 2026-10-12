@@ -15,6 +15,7 @@ module.exports = {
         "<rootDir>/tests/core",
         "<rootDir>/tests/data",
         "<rootDir>/tests/backup",
+        "<rootDir>/tests/files",
       ],
       moduleNameMapper: {
         "^@/(.*)$": "<rootDir>/src/$1",

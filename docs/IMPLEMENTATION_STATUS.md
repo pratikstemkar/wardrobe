@@ -1,9 +1,9 @@
 # Wardrobe AI — Implementation Status
 
 > Tracker. Legend: ⚪ not started · 🟡 in progress/review · 🟢 done · 🔴 blocked · 🔵 deferred
-> Updated: 2026-10-12 — Phase 0 approved; **Phase 1 complete** (foundation +
-> design system), verified end to end. Next: Phase 2 (database & image
-> filesystem).
+> Updated: 2026-10-12 — **Phases 1–2 complete** (foundation + design system;
+> SQLite data layer + image lifecycle), verified end to end. Next: Phase 3
+> (wardrobe CRUD & photo import).
 
 ## Phase board
 
@@ -11,7 +11,7 @@
 |---|-------|--------|------|------------|
 | 0 | Repository inspection & planning | 🟡 awaiting approval | S | — |
 | 1 | Foundation & design system | 🟢 done | M | 0 |
-| 2 | Database & image filesystem | ⚪ | M | 1 |
+| 2 | Database & image filesystem | 🟢 done | M | 1 |
 | 3 | Wardrobe CRUD & photo import | ⚪ | L | 2 |
 | 4 | Recommendation engine | ⚪ | L | 2 |
 | 5 | Today screen & outfit details | ⚪ | M | 3, 4 |
@@ -67,22 +67,37 @@ Notes / deviations
 - Device-side visual check (tab taps, dark-mode rendering) still needs a real
   device/emulator; the bundler and component tests cover the rest.
 
-## Phase 2 — Database & image filesystem ⚪
+## Phase 2 — Database & image filesystem 🟢
 
 Tasks
-- [ ] Migration runner (`PRAGMA user_version`, per-migration transaction)
-- [ ] Schema v1 (DATA_MODEL §2: 6 tables + indexes + CHECK constraints)
-- [ ] Repositories: items, outfits, history, feedback, weights, settings
-- [ ] zod row/domain schemas in `src/core/types`
-- [ ] Image lifecycle: import (resize+thumb), replace, delete, orphan sweep;
+- [x] Migration runner (`PRAGMA user_version`, per-migration transaction)
+- [x] Schema v1 (DATA_MODEL §2: 7 tables + indexes + CHECK constraints)
+- [x] Repositories: items, outfits, history, feedback, weights, settings
+- [x] zod row/domain schemas (`src/core/types` domain + `src/data/row-schemas`)
+- [x] Image lifecycle: import (resize+thumb), replace, delete, orphan sweep;
       relative paths only
-- [ ] Theme provider reads/writes settings repository
+- [x] Theme provider reads/writes the settings repository
 
-Acceptance
-- [ ] Fresh install migrates to v1; upgrade path tested with fixtures
-- [ ] Item delete cascades `outfit_items`; no dangling DB references
-- [ ] Orphan sweep deletes only unreferenced `images/items/<uuid>*` files
-- [ ] Theme persists across restarts; `tests/data` green
+Acceptance (verified)
+- [x] Fresh install migrates to v1; re-running is a no-op; CHECK/unique/FK
+      constraints asserted in `tests/data/migrations.test.ts`
+- [x] Item delete cascades `outfit_items` and leaves no dangling references
+      (outfit survives as partial; history keeps its snapshot)
+- [x] Orphan sweep deletes only unreferenced `images/items/<led-id>*` files and
+      never touches foreign files
+- [x] Theme persists via `app_settings` (`theme.mode`); `bun test` 85/85 green,
+      `tsc --noEmit` + `expo lint` clean, `expo export` bundles (7.2 MB)
+
+Notes / deviations
+- SQL lives in `src/data/migrations/0001-init.ts` (TS template string) rather
+  than a `.sql` file, so Metro needs no extra asset transformer.
+- The data layer depends on a small `SqliteExecutor` seam (`src/data/sql.ts`);
+  `expo-sqlite` is adapted in `src/data/database.ts` and tests inject a
+  sql.js-backed executor — repositories stay platform-free and testable.
+- JSON-array filtering (season/occasion) is applied in JS after the SQL query
+  to avoid depending on the JSON1 extension across SQLite builds.
+- A real bug was caught by the suite: `settings.all()` selected only
+  `key, value` while validating with a schema requiring `updated_at`.
 
 ## Phase 3 — Wardrobe CRUD & photo import ⚪
 

@@ -18,11 +18,12 @@ learned_weights (standalone aggregate)   app_settings (key/value)
 - `learned_weights` is the derived preference store the engine reads
   (rebuildable from `outfit_feedback` events if ever corrupted).
 
-## 2. DDL (migration 0001_init)
+## 2. DDL (migration `0001-init`)
 
 ```sql
-PRAGMA journal_mode = WAL;
-PRAGMA foreign_keys  = ON;
+-- Connection pragmas (journal_mode = WAL, foreign_keys = ON) are applied when
+-- the database is opened, not here, so the identical DDL also runs under
+-- sql.js in tests.
 
 CREATE TABLE clothing_items (
   id                 TEXT PRIMARY KEY,                       -- uuid v4
@@ -124,19 +125,24 @@ Design notes:
 ## 3. Migration strategy
 
 - `PRAGMA user_version` holds the schema version (starts at 0).
-- `src/data/migrations/index.ts` exports an ordered list:
-  `{ version: 1, name: '0001_init', sql: string }[]`.
-- Runner (`src/data/db.ts`): open DB → read `user_version` → apply pending
-  migrations **inside one exclusive transaction each** → bump `user_version`
-  per migration. Runs at app start behind the splash gate; UI only renders
-  after success.
+- `src/data/migrations/0001-init.ts` holds the DDL as a TS template string
+  (Metro needs no `.sql` asset transformer); `index.ts` exports the ordered
+  list of `{ version, name, up }`. Released migrations are never edited — a
+  schema change adds a new file and bumps the version.
+- Runner (`src/data/migrations/runner.ts`): read `user_version` → apply pending
+  migrations **inside one transaction each** → bump `user_version`. Invoked by
+  `src/data/database.ts` at startup; the UI renders only after success.
+- Connection pragmas (`foreign_keys = ON`, `journal_mode = WAL`) are applied
+  where the database is opened, not in the DDL, so the same schema runs under
+  sql.js in tests.
 - Rules: migrations are append-only, immutable once released, and every schema
   change = new file + version. Column additions always carry defaults.
 - Failure handling: any error rolls back that migration; app shows a recovery
   screen with a "download raw database" escape hatch (never silently wipes).
-- Tests (Phase 2): fresh-db migration reaches expected `user_version`; every
-  table/index exists (`sqlite_master` snapshot test); upgrade path v1→vN with
-  fixture rows preserves data; CHECK constraints reject bad values.
+- Tests (implemented — `tests/data/migrations.test.ts`): fresh-db migration
+  reaches version 1; every table and index exists (`sqlite_master` assertion);
+  re-running is a no-op; CHECK constraints, the single-structural-role unique
+  index and FK cascades are all asserted.
 
 ## 4. `app_settings` keys
 
