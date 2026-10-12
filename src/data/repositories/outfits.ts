@@ -27,6 +27,8 @@ export interface OutfitsRepository {
   setExplanation(id: string, explanation: OutfitExplanation | null): Promise<void>;
   /** Replaces the outfit's garments (used by swap / builder edit). */
   replaceItems(id: string, items: OutfitItemRef[]): Promise<void>;
+  /** How many saved outfits include this item (delete-impact warning). */
+  countUsingItem(itemId: string): Promise<number>;
   remove(id: string): Promise<void>;
 }
 
@@ -155,6 +157,13 @@ export function createOutfitsRepository(context: RepositoryContext): OutfitsRepo
         }
         await db.runAsync("UPDATE outfits SET updated_at = ? WHERE id = ?", [now(), id]);
       });
+    },
+    countUsingItem: async (itemId: string) => {
+      const row = await db.getFirstAsync<{ count: number }>(
+        "SELECT COUNT(DISTINCT outfit_id) AS count FROM outfit_items WHERE item_id = ?",
+        [itemId],
+      );
+      return Number(row?.count ?? 0);
     },
     remove: async (id) => {
       // Cascades to outfit_items, outfit_history and outfit_feedback.

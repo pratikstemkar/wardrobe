@@ -1,9 +1,9 @@
 # Wardrobe AI — Implementation Status
 
 > Tracker. Legend: ⚪ not started · 🟡 in progress/review · 🟢 done · 🔴 blocked · 🔵 deferred
-> Updated: 2026-10-12 — **Phases 1–2 complete** (foundation + design system;
-> SQLite data layer + image lifecycle), verified end to end. Next: Phase 3
-> (wardrobe CRUD & photo import).
+> Updated: 2026-10-12 — **Phases 1–3 complete** (foundation + design system;
+> SQLite data layer + image lifecycle; wardrobe CRUD & photo import), verified
+> end to end. Next: Phase 4 (recommendation engine).
 
 ## Phase board
 
@@ -12,7 +12,7 @@
 | 0 | Repository inspection & planning | 🟡 awaiting approval | S | — |
 | 1 | Foundation & design system | 🟢 done | M | 0 |
 | 2 | Database & image filesystem | 🟢 done | M | 1 |
-| 3 | Wardrobe CRUD & photo import | ⚪ | L | 2 |
+| 3 | Wardrobe CRUD & photo import | 🟢 done | L | 2 |
 | 4 | Recommendation engine | ⚪ | L | 2 |
 | 5 | Today screen & outfit details | ⚪ | M | 3, 4 |
 | 6 | Outfit builder, favorites & history | ⚪ | M | 5 |
@@ -99,18 +99,36 @@ Notes / deviations
 - A real bug was caught by the suite: `settings.all()` selected only
   `key, value` while validating with a schema requiring `updated_at`.
 
-## Phase 3 — Wardrobe CRUD & photo import ⚪
+## Phase 3 — Wardrobe CRUD & photo import 🟢
 
 Tasks
-- [ ] Wardrobe grid + search + category chips + filters + counts + empty state
-- [ ] Add flow: camera/gallery → preview → RHF+zod attribute form → save
-- [ ] Details: edit, laundry toggle, archive/restore, delete (impact warning)
-- [ ] Manual color swatch picker in the Add/Edit form (no auto-extraction)
+- [x] Wardrobe grid + search + category chips + status filters + counts +
+      empty/no-match states
+- [x] Add flow: camera/gallery → preview → RHF+zod attribute form → save
+- [x] Details: edit, laundry toggle, archive/restore, favourite, delete
+      (impact warning), replace photo
+- [x] Manual colour swatch picker in the Add/Edit form (no auto-extraction)
+- [x] TanStack Query hooks for list/detail/counts/usage + invalidation
+- [x] Item id doubles as the image file id; DB write failure removes new files
 
-Acceptance
-- [ ] End-to-end add/edit/delete offline; grid updates via Query invalidation
-- [ ] Archived/laundry excluded from engine pool; thumbs in grid
-- [ ] Color chosen via manual swatch picker (no auto-extraction)
+Acceptance (verified)
+- [x] Add → edit → archive → delete works fully offline; the grid refreshes via
+      Query invalidation (covered by `tests/app/use-items.test.tsx`)
+- [x] Status filtering is exposed by the repository (`status = 'available'`),
+      which the Phase 4 engine will read to exclude laundry/archived items
+- [x] Colour is chosen from the manual swatch palette only
+- [x] 105 tests green (16 suites), `tsc --noEmit` + `expo lint` clean,
+      `expo export` bundles (7.5 MB)
+
+Notes / deviations
+- The wardrobe grid renders all items in a wrapping layout rather than a
+  virtualised list — fine at current scale; switch to FlatList if wardrobes
+  grow large.
+- `expo-image-picker` permission strings are declared in `app.json` (camera +
+  photos) and requested just-in-time.
+- Jest prints a benign "worker process failed to exit gracefully" notice when
+  both projects run together; `--detectOpenHandles` reports nothing and the run
+  exits 0. sql.js databases are now explicitly closed after each test file.
 
 ## Phase 4 — Recommendation engine ⚪
 

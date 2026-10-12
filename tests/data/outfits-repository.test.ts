@@ -151,4 +151,25 @@ describe("outfits repository", () => {
     expect(await db.repositories.history.list()).toHaveLength(0);
     expect(await db.repositories.feedback.listByOutfit(outfit.id)).toHaveLength(0);
   });
+
+  it("counts how many outfits use an item", async () => {
+    const { top, bottom, shoes } = await seedWardrobe(db);
+
+    await db.repositories.outfits.create({
+      items: [
+        { itemId: top.id, role: "top" },
+        { itemId: shoes.id, role: "footwear" },
+      ],
+    });
+    await db.repositories.outfits.create({
+      items: [
+        { itemId: top.id, role: "top" },
+        { itemId: bottom.id, role: "bottom" },
+      ],
+    });
+
+    expect(await db.repositories.outfits.countUsingItem(top.id)).toBe(2);
+    expect(await db.repositories.outfits.countUsingItem(bottom.id)).toBe(1);
+    expect(await db.repositories.outfits.countUsingItem("never-used")).toBe(0);
+  });
 });

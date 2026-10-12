@@ -18,7 +18,8 @@ const ITEM_COLUMNS = `id, name, category, subcategory, image_path, thumbnail_pat
   occasions, fit, material, status, is_favorite, created_at, updated_at`;
 
 export interface ItemsRepository {
-  create(input: NewClothingItemInput): Promise<ClothingItem>;
+  /** `options.id` lets the caller choose the id (e.g. to match the image file name). */
+  create(input: NewClothingItemInput, options?: { id?: string }): Promise<ClothingItem>;
   getById(id: string): Promise<ClothingItem | null>;
   list(filter?: ItemFilter): Promise<ClothingItem[]>;
   update(id: string, patch: ClothingItemPatch): Promise<ClothingItem>;
@@ -41,9 +42,12 @@ export function createItemsRepository(context: RepositoryContext): ItemsReposito
     return row ? rowToClothingItem(row) : null;
   }
 
-  async function create(input: NewClothingItemInput): Promise<ClothingItem> {
+  async function create(
+    input: NewClothingItemInput,
+    options?: { id?: string },
+  ): Promise<ClothingItem> {
     const item = newClothingItemSchema.parse(input);
-    const id = newId();
+    const id = options?.id ?? newId();
     const timestamp = now();
 
     await db.runAsync(
