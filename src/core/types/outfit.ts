@@ -1,10 +1,14 @@
 import { z } from "zod";
 
 import {
+  occasionSchema,
   outfitRoleSchema,
   outfitSourceSchema,
+  seasonSchema,
+  type Occasion,
   type OutfitRole,
   type OutfitSource,
+  type Season,
 } from "./enums";
 
 /** One scoring factor behind a recommendation, rendered in the UI. */
@@ -18,6 +22,11 @@ export interface ExplanationFactor {
 export interface OutfitExplanation {
   total: number;
   factors: ExplanationFactor[];
+  /** What the score was computed against, so it can be re-scored later. */
+  context?: {
+    occasion: Occasion;
+    season: Season;
+  } | null;
 }
 
 export const explanationFactorSchema = z.object({
@@ -30,6 +39,12 @@ export const explanationFactorSchema = z.object({
 export const outfitExplanationSchema = z.object({
   total: z.number(),
   factors: z.array(explanationFactorSchema),
+  context: z
+    .object({
+      occasion: occasionSchema,
+      season: seasonSchema,
+    })
+    .nullish(),
 });
 
 export interface OutfitItemRef {

@@ -8,6 +8,7 @@ export * from "./field";
 export * from "./input";
 export * from "./list-item";
 export * from "./option-chips";
+export * from "./score-bar";
 export * from "./screen";
 export * from "./segmented-control";
 export * from "./sheet";

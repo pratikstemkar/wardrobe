@@ -29,6 +29,11 @@ export interface OutfitsRepository {
   replaceItems(id: string, items: OutfitItemRef[]): Promise<void>;
   /** How many saved outfits include this item (delete-impact warning). */
   countUsingItem(itemId: string): Promise<number>;
+  /** Finds an outfit whose garment set matches exactly (used to de-duplicate). */
+  findByItemIds(
+    itemIds: readonly string[],
+    source?: OutfitSource,
+  ): Promise<OutfitWithItems | null>;
   remove(id: string): Promise<void>;
 }
 
@@ -164,6 +169,29 @@ export function createOutfitsRepository(context: RepositoryContext): OutfitsRepo
         [itemId],
       );
       return Number(row?.count ?? 0);
+    },
+    findByItemIds: async (itemIds, source) => {
+      const unique = [...new Set(itemIds)];
+      if (unique.length === 0) return null;
+
+      const placeholders = unique.map(() => "?").join(", ");
+      // Placeholder order: [source?] then the two HAVING counts around the IN list.
+      const params: SqliteValue[] = source ? [source] : [];
+      params.push(unique.length, ...unique, unique.length);
+
+      const row = await db.getFirstAsync<{ id: string }>(
+        `SELECT o.id AS id
+           FROM outfits o
+           JOIN outfit_items oi ON oi.outfit_id = o.id
+          WHERE 1 = 1 ${source ? "AND o.source = ?" : ""}
+          GROUP BY o.id
+         HAVING COUNT(DISTINCT oi.item_id) = ?
+            AND COUNT(DISTINCT CASE WHEN oi.item_id IN (${placeholders}) THEN oi.item_id END) = ?
+          LIMIT 1`,
+        params,
+      );
+
+      return row ? getById(row.id) : null;
     },
     remove: async (id) => {
       // Cascades to outfit_items, outfit_history and outfit_feedback.

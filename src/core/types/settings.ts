@@ -8,6 +8,7 @@ export const SETTINGS_KEYS = {
   themeMode: "theme.mode",
   stylePreferences: "prefs.style",
   seasonPreferences: "prefs.season",
+  todayPlan: "today.plan",
   engineConfig: "engine.config",
   backupMeta: "backup.meta",
 } as const;
@@ -38,3 +39,16 @@ export type SeasonPreferences = z.infer<typeof seasonPreferencesSchema>;
 export function defaultSeasonPreferences(): SeasonPreferences {
   return seasonPreferencesSchema.parse({});
 }
+
+/**
+ * Per-day plan for the Today screen. `nonce` is incremented by Regenerate and
+ * `occasion` is the user's choice for the day, so relaunching shows the same
+ * outfits.
+ */
+export const todayPlanSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  nonce: z.number().int().min(0).default(0),
+  occasion: occasionSchema.default("casual"),
+});
+
+export type TodayPlan = z.infer<typeof todayPlanSchema>;

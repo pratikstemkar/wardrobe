@@ -172,4 +172,63 @@ describe("outfits repository", () => {
     expect(await db.repositories.outfits.countUsingItem(bottom.id)).toBe(1);
     expect(await db.repositories.outfits.countUsingItem("never-used")).toBe(0);
   });
+
+  it("finds an outfit by its exact garment set", async () => {
+    const { top, bottom, shoes } = await seedWardrobe(db);
+
+    const outfit = await db.repositories.outfits.create({
+      source: "recommended",
+      items: [
+        { itemId: top.id, role: "top" },
+        { itemId: bottom.id, role: "bottom" },
+        { itemId: shoes.id, role: "footwear" },
+      ],
+    });
+
+    const found = await db.repositories.outfits.findByItemIds(
+      [shoes.id, top.id, bottom.id],
+      "recommended",
+    );
+    expect(found?.id).toBe(outfit.id);
+
+    // A subset or a superset must not match.
+    expect(
+      await db.repositories.outfits.findByItemIds([top.id, bottom.id], "recommended"),
+    ).toBeNull();
+
+    const extra = await db.repositories.items.create({
+      name: "Cap",
+      category: "accessory",
+      imagePath: "images/items/cap.jpg",
+      primaryColor: "black",
+    });
+    expect(
+      await db.repositories.outfits.findByItemIds(
+        [top.id, bottom.id, shoes.id, extra.id],
+        "recommended",
+      ),
+    ).toBeNull();
+
+    expect(await db.repositories.outfits.findByItemIds([], "recommended")).toBeNull();
+  });
+
+  it("respects the source filter when matching garments", async () => {
+    const { top, bottom, shoes } = await seedWardrobe(db);
+    const refs = [
+      { itemId: top.id, role: "top" as const },
+      { itemId: bottom.id, role: "bottom" as const },
+      { itemId: shoes.id, role: "footwear" as const },
+    ];
+    await db.repositories.outfits.create({ source: "custom", items: refs });
+
+    expect(
+      await db.repositories.outfits.findByItemIds([top.id, bottom.id, shoes.id], "recommended"),
+    ).toBeNull();
+    expect(
+      await db.repositories.outfits.findByItemIds([top.id, bottom.id, shoes.id], "custom"),
+    ).not.toBeNull();
+    expect(
+      await db.repositories.outfits.findByItemIds([top.id, bottom.id, shoes.id]),
+    ).not.toBeNull();
+  });
 });
