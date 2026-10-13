@@ -29,6 +29,7 @@ import {
   useDeleteItem,
   useItem,
   useItemOutfitUsage,
+  useItemWearStats,
   useSetItemFavorite,
   useSetItemStatus,
   useUpdateItem,
@@ -40,6 +41,7 @@ import { ImageEditor } from "@/features/image-editor/image-editor";
 import { ItemForm } from "@/features/item/item-form";
 import { toItemFormValues, toItemInput, type ItemFormValues } from "@/features/item/item-form-schema";
 import { useReplaceItemImage } from "@/features/item/use-save-item";
+import { parseLocalDate } from "@/lib/dates";
 import { useTheme } from "@/theme";
 import {
   Button,
@@ -69,6 +71,7 @@ export default function ItemDetailsScreen() {
 
   const itemQuery = useItem(itemId);
   const usageQuery = useItemOutfitUsage(itemId);
+  const wearStatsQuery = useItemWearStats(itemId);
   const setStatus = useSetItemStatus();
   const setFavorite = useSetItemFavorite();
   const updateItem = useUpdateItem();
@@ -107,6 +110,14 @@ export default function ItemDetailsScreen() {
   }
 
   const usage = usageQuery.data ?? 0;
+  const wears = wearStatsQuery.data;
+  const lastWornLabel = wears?.lastWornDate
+    ? parseLocalDate(wears.lastWornDate).toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : null;
   const uri = imageSourceUri(item.imagePath);
 
   const handleUpdate = async (values: ItemFormValues) => {
@@ -253,6 +264,15 @@ export default function ItemDetailsScreen() {
               </Detail>
               <Detail label="Status">
                 <Text>{STATUS_LABELS[item.status]}</Text>
+              </Detail>
+              <Detail label="Worn">
+                <Text>
+                  {wears && wears.count > 0
+                    ? `${wears.count} ${wears.count === 1 ? "time" : "times"}${
+                        lastWornLabel ? ` · last ${lastWornLabel}` : ""
+                      }`
+                    : "Not yet"}
+                </Text>
               </Detail>
             </Card>
 

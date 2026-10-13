@@ -1,5 +1,6 @@
 import type { ItemFilter } from "@/core/types/clothing";
 import type { OutfitSource } from "@/core/types/enums";
+import type { HistoryFilter } from "@/core/types/history";
 
 /** Query keys for the local wardrobe data (all state lives on the device). */
 export const itemKeys = {
@@ -23,7 +24,10 @@ export const outfitKeys = {
 
 export const historyKeys = {
   all: ["history"] as const,
+  list: (filter?: HistoryFilter) => [...historyKeys.all, "list", filter ?? null] as const,
   recent: (limit: number) => [...historyKeys.all, "recent", limit] as const,
+  /** Wear count + last worn date for a single garment (item details). */
+  itemStats: (id: string) => [...historyKeys.all, "item-stats", id] as const,
 };
 
 export const weightKeys = {

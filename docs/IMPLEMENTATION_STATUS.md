@@ -1,6 +1,11 @@
 # Wardrobe AI — Implementation Status
 
 > Tracker. Legend: ⚪ not started · 🟡 in progress/review · 🟢 done · 🔴 blocked · 🔵 deferred
+> Updated: 2026-10-13 — **Phases 1–5 complete** (foundation + design system;
+> SQLite data layer + image lifecycle; wardrobe CRUD & photo import; the
+> deterministic recommendation engine; Today + outfit details), plus the
+> **History** tab (wear log) from Phase 6, verified end to end. Next: Phase 6
+> (outfit builder & favourites).
 > Updated: 2026-10-13 — **Phases 1–5 complete** plus the image editor, a
 > Profile/Preferences/Settings pass (profile hub with stats, style & season
 > preferences, favourites, validated ZIP backup & restore) and multi-palette
@@ -17,9 +22,9 @@
 | 3 | Wardrobe CRUD & photo import | 🟢 done | L | 2 |
 | 4 | Recommendation engine | 🟢 done | L | 2 |
 | 5 | Today screen & outfit details | 🟢 done | M | 3, 4 |
-| 6 | Outfit builder, favorites & history | 🟡 | M | 5 |
-| 7 | Preferences & personalization | 🟢 | S | 5 |
-| 8 | Backup & restore | 🟢 | M | 2 |
+| 6 | Outfit builder, favorites & history | 🟡 history done | M | 5 |
+| 7 | Preferences & personalization | ⚪ | S | 5 |
+| 8 | Backup & restore | ⚪ | M | 2 |
 | 9 | On-device AI — deferred post-MVP | 🔵 deferred | L | resume later |
 | 10 | QA & release prep | ⚪ | M | 1–8 |
 
@@ -242,6 +247,30 @@ Notes / deviations
   gained an interactive **Zoom to crop** mode that fits the cropped region to the
   viewport.
 
+## Phase 6 — Builder, favorites & history 🟡
+
+History (done)
+- [x] History tab: virtualised wear log grouped by date (Today / Yesterday / date)
+- [x] Filters: occasion + this week / this month / all time, with a clear-filters
+      empty state
+- [x] Summary row: total wears, days worn, current streak, most-worn garment
+- [x] Delete a single wear entry and clear the whole log (both behind `Dialog`)
+- [x] Per-garment wear count + last-worn date on the item details screen
+- [x] Outfit details show "Worn today" and offer "Wear again" (repeat wears stay
+      allowed and deletable)
+- [x] Pure `src/core/history` helpers (date grouping, per-item/outfit counts,
+      streak, most-worn) unit-tested; the log survives deleting the source item
+- [x] Thumbnails fall back to a placeholder when the swept file is gone
+- [x] Repository `list` filters by occasion and orders by local date then time;
+      `remove(id)` / `clear()` added
+
+Remaining
+- [ ] Builder: per-role selection, live validity + score preview, save custom
+- [ ] Favorites list (from outfits where `is_favorite`)
+- [ ] History snapshots render after source item deletion (already covered by
+      the repository test — no UI change needed)
+
+## Phase 7 — Preferences ⚪
 ## Colour schemes 🟢 (post-Phase 8 enhancement)
 
 - [x] Palette-only theming: each scheme is one fixed look; the System/Light/Dark

@@ -1,5 +1,6 @@
 import {
   newOutfitHistorySchema,
+  type HistoryFilter,
   type NewOutfitHistoryInput,
   type OutfitHistoryEntry,
 } from "@/core/types/history";
@@ -10,13 +11,7 @@ import type { RepositoryContext } from "./types";
 
 const HISTORY_COLUMNS = `id, outfit_id, worn_date, worn_at, season, occasion, snapshot_json`;
 
-export interface HistoryFilter {
-  /** Inclusive lower bound, `YYYY-MM-DD`. */
-  from?: string;
-  /** Inclusive upper bound, `YYYY-MM-DD`. */
-  to?: string;
-  limit?: number;
-}
+export type { HistoryFilter };
 
 export interface HistoryRepository {
   record(input: NewOutfitHistoryInput): Promise<OutfitHistoryEntry>;
@@ -26,6 +21,10 @@ export interface HistoryRepository {
   /** Most recent wear timestamp for an outfit, or null if never worn. */
   lastWornAt(outfitId: string): Promise<string | null>;
   countWorn(outfitId: string): Promise<number>;
+  /** Deletes a single wear-log entry. */
+  remove(id: string): Promise<void>;
+  /** Deletes the entire wear log. */
+  clear(): Promise<void>;
   /** Total wear log entries (profile stats). */
   count(): Promise<number>;
 }
@@ -76,11 +75,15 @@ export function createHistoryRepository(context: RepositoryContext): HistoryRepo
         clauses.push("worn_date <= ?");
         params.push(filter.to);
       }
+      if (filter?.occasion) {
+        clauses.push("occasion = ?");
+        params.push(filter.occasion);
+      }
       const where = clauses.length > 0 ? ` WHERE ${clauses.join(" AND ")}` : "";
       const limit = filter?.limit ? ` LIMIT ${Math.max(1, Math.floor(filter.limit))}` : "";
 
       const rows = await db.getAllAsync(
-        `SELECT ${HISTORY_COLUMNS} FROM outfit_history${where} ORDER BY worn_at DESC, id DESC${limit}`,
+        `SELECT ${HISTORY_COLUMNS} FROM outfit_history${where} ORDER BY worn_date DESC, worn_at DESC, id DESC${limit}`,
         params,
       );
       return rows.map(rowToHistoryEntry);
@@ -106,6 +109,11 @@ export function createHistoryRepository(context: RepositoryContext): HistoryRepo
       );
       return Number(row?.count ?? 0);
     },
+    remove: async (id: string) => {
+      await db.runAsync("DELETE FROM outfit_history WHERE id = ?", [id]);
+    },
+    clear: async () => {
+      await db.runAsync("DELETE FROM outfit_history");
     count: async () => {
       const row = await db.getFirstAsync<{ count: number }>(
         "SELECT COUNT(*) AS count FROM outfit_history",
