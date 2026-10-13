@@ -116,4 +116,74 @@ describe("history repository", () => {
     expect(entries[0].snapshot).toEqual(snapshot);
     expect(entries[0].snapshot[0].name).toBe("Tee");
   });
+
+  it("filters by occasion", async () => {
+    const { outfit, snapshot } = await seedOutfit(db);
+    const record = (occasion: "work" | "casual", wornDate: string) =>
+      db.repositories.history.record({
+        outfitId: outfit.id,
+        wornDate,
+        wornAt: `${wornDate}T08:00:00.000Z`,
+        occasion,
+        snapshot,
+      });
+
+    await record("work", "2026-10-01");
+    await record("casual", "2026-10-02");
+    await record("work", "2026-10-03");
+
+    const work = await db.repositories.history.list({ occasion: "work" });
+    expect(work).toHaveLength(2);
+    expect(work.every((entry) => entry.occasion === "work")).toBe(true);
+  });
+
+  it("orders newest local date first, then newest timestamp", async () => {
+    const { outfit, snapshot } = await seedOutfit(db);
+    const record = (wornDate: string) =>
+      db.repositories.history.record({
+        outfitId: outfit.id,
+        wornDate,
+        wornAt: `${wornDate}T08:00:00.000Z`,
+        snapshot,
+      });
+
+    await record("2026-10-01");
+    await record("2026-10-05");
+    await db.repositories.history.record({
+      outfitId: outfit.id,
+      wornDate: "2026-10-05",
+      wornAt: "2026-10-05T21:00:00.000Z",
+      snapshot,
+    });
+
+    const entries = await db.repositories.history.list();
+    expect(entries.map((entry) => entry.wornAt)).toEqual([
+      "2026-10-05T21:00:00.000Z",
+      "2026-10-05T08:00:00.000Z",
+      "2026-10-01T08:00:00.000Z",
+    ]);
+  });
+
+  it("removes a single entry and clears the whole log", async () => {
+    const { outfit, snapshot } = await seedOutfit(db);
+    const first = await db.repositories.history.record({
+      outfitId: outfit.id,
+      wornDate: "2026-10-01",
+      wornAt: "2026-10-01T08:00:00.000Z",
+      snapshot,
+    });
+    const second = await db.repositories.history.record({
+      outfitId: outfit.id,
+      wornDate: "2026-10-02",
+      wornAt: "2026-10-02T08:00:00.000Z",
+      snapshot,
+    });
+
+    await db.repositories.history.remove(first.id);
+    const remaining = await db.repositories.history.list();
+    expect(remaining.map((entry) => entry.id)).toEqual([second.id]);
+
+    await db.repositories.history.clear();
+    expect(await db.repositories.history.list()).toEqual([]);
+  });
 });

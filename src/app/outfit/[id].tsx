@@ -15,6 +15,7 @@ import {
   useItems,
   useOutfit,
   useOutfitFeedback,
+  useRecentHistory,
   useRecordFeedback,
   useRecordWear,
   useReplaceOutfitItems,
@@ -49,6 +50,7 @@ export default function OutfitDetailsScreen() {
   const outfitQuery = useOutfit(outfitId);
   const itemsQuery = useItems();
   const feedbackQuery = useOutfitFeedback(outfitId);
+  const historyQuery = useRecentHistory(50);
   const seasonPreferences = useSeasonPreferences();
   const setFavorite = useSetOutfitFavorite();
   const replaceItems = useReplaceOutfitItems();
@@ -128,6 +130,11 @@ export default function OutfitDetailsScreen() {
   }
 
   const lastSignal = feedbackQuery.data[0]?.signal;
+
+  // Allow a genuine second wear, but make an existing one obvious.
+  const wornTodayCount = (historyQuery.data ?? []).filter(
+    (entry) => entry.outfitId === outfit.id && entry.wornDate === todayLocal(),
+  ).length;
 
   const sendFeedback = (signal: FeedbackSignal) => {
     recordFeedback.mutate({
@@ -227,11 +234,17 @@ export default function OutfitDetailsScreen() {
         <View className="gap-3">
           <Button
             block
-            label="Mark as worn"
+            label={wornTodayCount > 0 ? "Wear again" : "Mark as worn"}
             loading={recordWear.isPending}
             icon={<Check size={18} color={colors.primaryForeground} />}
             onPress={markWorn}
           />
+          {wornTodayCount > 0 ? (
+            <Text variant="caption" className="text-center">
+              Already logged for today
+              {wornTodayCount > 1 ? ` (${wornTodayCount}×)` : ""}.
+            </Text>
+          ) : null}
           <View className="flex-row gap-3">
             <Button
               className="flex-1"

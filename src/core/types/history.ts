@@ -39,6 +39,16 @@ export interface OutfitHistoryEntry {
   snapshot: HistorySnapshotItem[];
 }
 
+/** Filter for reading the wear log (date range, occasion, page size). */
+export interface HistoryFilter {
+  /** Inclusive lower bound, `YYYY-MM-DD`. */
+  from?: string;
+  /** Inclusive upper bound, `YYYY-MM-DD`. */
+  to?: string;
+  occasion?: Occasion;
+  limit?: number;
+}
+
 export const newOutfitHistorySchema = z.object({
   outfitId: z.string().min(1),
   wornDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD"),
