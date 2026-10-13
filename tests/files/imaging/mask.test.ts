@@ -5,6 +5,7 @@ import {
   mergeSelection,
   setMaskValues,
   stampBrush,
+  upscaleSelection,
 } from "@/files/imaging/mask";
 import { createRgba } from "@/files/imaging/raster";
 
@@ -92,6 +93,23 @@ describe("mask", () => {
     let selected = 0;
     for (let i = 0; i < selection.length; i += 1) if (selection[i]) selected += 1;
     expect(selected).toBe(size * size);
+  });
+
+  it("upscales a small selection back to the working mask", () => {
+    // 2x2 selection → 4x4: each source pixel becomes a 2x2 block.
+    const small = Uint8Array.from([1, 0, 0, 1]);
+    const full = upscaleSelection(small, 2, 2, 4, 4);
+    expect([...full]).toEqual([
+      1, 1, 0, 0,
+      1, 1, 0, 0,
+      0, 0, 1, 1,
+      0, 0, 1, 1,
+    ]);
+  });
+
+  it("returns the selection unchanged when dimensions match", () => {
+    const selection = Uint8Array.from([1, 0, 1]);
+    expect(upscaleSelection(selection, 3, 1, 3, 1)).toBe(selection);
   });
 
   it("merges a selection into the mask and reports changes", () => {

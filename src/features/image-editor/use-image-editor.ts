@@ -13,11 +13,13 @@ import {
   contentBounds,
   cropRgba,
   createMask,
+  downscale,
   floodSelect,
   hasTransparentPixel,
   mergeSelection,
   setMaskValues,
   stampBrush,
+  upscaleSelection,
   type BrushStroke,
   type CropRect,
   type MaskImage,
@@ -42,36 +44,56 @@ export interface EditedImage {
   height: number;
 }
 
+/** The in-progress brush drag, rendered live as an SVG overlay. */
+export interface LiveStroke {
+  points: Point[];
+  radius: number;
+}
+
 type Status = "loading" | "ready" | "saving" | "error";
 
 const MIN_BRUSH = 6;
 const MAX_BRUSH = 120;
 const MIN_TOLERANCE = 0;
 const MAX_TOLERANCE = 160;
+/** The magic wand flood-fills this downscaled copy, then upscales the result. */
+const WAND_MAX_SIZE = 384;
 
 /**
  * Editor state machine for crop + manual background removal
  * (docs/IMAGE_EDITOR.md). Pixel maths live in `src/files/imaging`; this hook
  * only orchestrates loading, the removal history and export.
+ *
+ * Performance notes:
+ * - The source photo is laid out immediately from the picker dimensions; the
+ *   pixel buffer loads in the background so the screen never blocks on a
+ *   full-screen spinner.
+ * - The checkerboard overlay is regenerated only on discrete changes (stroke
+ *   end, wand, undo/redo), never per touch move; the live drag is an SVG path.
  */
 export function useImageEditor(source: ImageEditorSource) {
+  const validSourceSize = source.width > 0 && source.height > 0;
+
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState<string | null>(null);
-  const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);
-  const [overlayUri, setOverlayUri] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(
+    validSourceSize ? { width: source.width, height: source.height } : null,
+  );
+  const [previewUri, setPreviewUri] = useState<string | null>(null);
+  const [liveStroke, setLiveStroke] = useState<LiveStroke | null>(null);
   const [crop, setCrop] = useState<CropRect>({ x: 0, y: 0, width: 0, height: 0 });
 
   const [tool, setTool] = useState<EditorTool>("brush");
   const [brushSize, setBrushSizeState] = useState(32);
   const [tolerance, setToleranceState] = useState(40);
 
-  // Mask changes are frequent during a drag; a version counter drives the
-  // (debounced) preview overlay without copying the mask into state.
   const [maskVersion, bumpMask] = useReducer((n: number) => n + 1, 0);
-  // Mirror of the removal history used purely to derive render flags.
   const [historyState, setHistoryState] = useState({ index: 0, length: 0 });
 
   const baseRef = useRef<RgbaImage | null>(null);
+  const baseSmallRef = useRef<RgbaImage | null>(null);
   const maskRef = useRef<MaskImage | null>(null);
   const historyRef = useRef<RemovalOperation[]>([]);
   const indexRef = useRef(0);
@@ -80,6 +102,7 @@ export function useImageEditor(source: ImageEditorSource) {
   const canUndo = historyState.index > 0;
   const canRedo = historyState.index < historyState.length;
   const hasRemovals = historyState.index > 0;
+  const ready = status === "ready";
 
   useEffect(() => {
     let cancelled = false;
@@ -87,6 +110,7 @@ export function useImageEditor(source: ImageEditorSource) {
       .then((image) => {
         if (cancelled) return;
         baseRef.current = image;
+        baseSmallRef.current = downscale(image, WAND_MAX_SIZE);
         maskRef.current = createMask(image.width, image.height);
         historyRef.current = [];
         indexRef.current = 0;
@@ -108,20 +132,25 @@ export function useImageEditor(source: ImageEditorSource) {
     };
   }, [source.uri, source.width, source.height]);
 
+  // Regenerate the checkerboard overlay on discrete mask changes only.
   useEffect(() => {
     const mask = maskRef.current;
     if (!mask || status !== "ready") return;
     let cancelled = false;
-    const timer = setTimeout(() => {
-      void maskOverlayDataUri(mask).then((uri) => {
-        if (!cancelled) setOverlayUri(uri);
-      });
-    }, 60);
+    void maskOverlayDataUri(mask).then((uri) => {
+      if (!cancelled) setPreviewUri(uri);
+    });
     return () => {
       cancelled = true;
-      clearTimeout(timer);
     };
   }, [maskVersion, status]);
+
+  // Auto-dismiss transient notices.
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 2600);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   const commit = useCallback((operation: RemovalOperation) => {
     const history = historyRef.current;
@@ -141,7 +170,7 @@ export function useImageEditor(source: ImageEditorSource) {
         changed.push(index),
       );
       strokeRef.current = { last: point, changed, radius: brushSize };
-      bumpMask();
+      setLiveStroke({ points: [point], radius: brushSize });
     },
     [brushSize],
   );
@@ -153,25 +182,48 @@ export function useImageEditor(source: ImageEditorSource) {
     const strokePath: BrushStroke = { points: [stroke.last, point], radius: stroke.radius };
     stampBrush(mask, strokePath).forEach((index) => stroke.changed.push(index));
     stroke.last = point;
-    bumpMask();
+    setLiveStroke((current) =>
+      current ? { ...current, points: [...current.points, point] } : current,
+    );
   }, []);
 
   const endStroke = useCallback(() => {
     const stroke = strokeRef.current;
     strokeRef.current = null;
+    setLiveStroke(null);
     if (!stroke || stroke.changed.length === 0) return;
     commit({ kind: "brush", indices: Uint32Array.from(stroke.changed) });
   }, [commit]);
 
   const wandAt = useCallback(
     (point: Point) => {
-      const base = baseRef.current;
+      const base = baseSmallRef.current;
       const mask = maskRef.current;
       if (!base || !mask) return;
-      const selection = floodSelect(base, point.x, point.y, tolerance);
-      const changed = mergeSelection(mask, selection);
-      if (changed.length === 0) return;
-      commit({ kind: "wand", indices: changed });
+      // Yield once so the spinner paints before the (synchronous) flood fill.
+      setBusy(true);
+      setTimeout(() => {
+        try {
+          const scaleX = base.width / mask.width;
+          const scaleY = base.height / mask.height;
+          const selection = floodSelect(base, point.x * scaleX, point.y * scaleY, tolerance);
+          const full = upscaleSelection(
+            selection,
+            base.width,
+            base.height,
+            mask.width,
+            mask.height,
+          );
+          const changed = mergeSelection(mask, full);
+          if (changed.length === 0) {
+            setNotice("Nothing left to remove there — try a lower tolerance.");
+          } else {
+            commit({ kind: "wand", indices: changed });
+          }
+        } finally {
+          setBusy(false);
+        }
+      }, 0);
     },
     [tolerance, commit],
   );
@@ -200,7 +252,22 @@ export function useImageEditor(source: ImageEditorSource) {
     const mask = maskRef.current;
     if (!mask) return;
     const bounds = contentBounds(mask);
-    if (bounds) setCrop(bounds);
+    if (!bounds) {
+      setNotice("Nothing is left to keep.");
+      return;
+    }
+    const isFull =
+      bounds.x === 0 &&
+      bounds.y === 0 &&
+      bounds.width === mask.width &&
+      bounds.height === mask.height;
+    if (isFull) {
+      setNotice("Nothing to trim yet — remove the background first.");
+      return;
+    }
+    setCrop(bounds);
+    setTool("crop");
+    setNotice("Trimmed to the item. Drag corners to fine-tune.");
   }, []);
 
   const resetEdits = useCallback(() => {
@@ -210,8 +277,10 @@ export function useImageEditor(source: ImageEditorSource) {
     historyRef.current = [];
     indexRef.current = 0;
     setCrop({ x: 0, y: 0, width: mask.width, height: mask.height });
+    setLiveStroke(null);
     setHistoryState({ index: 0, length: 0 });
     bumpMask();
+    setNotice("Edits cleared.");
   }, []);
 
   const setBrushSize = useCallback(
@@ -258,9 +327,13 @@ export function useImageEditor(source: ImageEditorSource) {
 
   return {
     status,
+    ready,
     error,
+    notice,
+    busy,
     dimensions,
-    overlayUri,
+    previewUri,
+    liveStroke,
     crop,
     setCrop,
     tool,

@@ -54,12 +54,13 @@ editor keeps the JPEG path and the result is byte-identical in spirit to today.
 
 ### 3.1 Choosing a working resolution
 
-Editing happens at most at `EDITED_MAX_SIZE` (1600 px on the long edge, matching
-`FULL_MAX_SIZE`). The magic wand flood-fill uses an explicit stack at the working
-resolution (bounded by `EDITED_MAX_SIZE`), and each pixel is marked before it is
-pushed, so a tap is a single O(pixels) pass. Brush rasterisation, the preview
-overlay and the final composite are also O(pixels) and run once per change /
-export.
+Editing happens at most at `EDITED_MAX_SIZE` (1080 px on the long edge). This is
+deliberately below the stored cap (`FULL_MAX_SIZE` 1600): decoding/encoding a
+large PNG in JS is the dominant cost when the editor opens and saves, and 1080px
+is ample for a wardrobe photo. The magic wand flood-fills a downscaled copy
+(`WAND_MAX_SIZE` 384) and upscales the selection back, so a tap stays snappy.
+Brush rasterisation, the checkerboard preview and the final composite are
+O(pixels) and run once per stroke / export.
 
 ## 4. Pure modules (`src/files/imaging/`)
 
@@ -115,16 +116,23 @@ decoder. `fast-png` is then imported lazily only *after* this runs.
 ## 7. UI (`src/features/image-editor/`)
 
 - `use-image-editor.ts` — state machine: tool (`crop` | `brush` | `wand`), brush
-  size, wand tolerance, crop rect, removal history (undo / redo), preview overlay
-  and export.
-- `image-editor.tsx` — full-screen editor. Gestures use React Native's raw
-  responder props (`onResponderGrant/Move/Release`) — no
-  `react-native-gesture-handler` or `PanResponder` instance. The removed area is
-  previewed by drawing the checkerboard overlay from `preview.ts`/`maskOverlayDataUri`
-  on top of the photo, so transparency reads naturally.
+  size, wand tolerance, crop rect, removal history (undo / redo), preview overlay,
+  transient notices and export.
+- `image-editor.tsx` — full-screen editor. The source photo is laid out
+  immediately from the picker dimensions (the pixel buffer loads behind a
+  non-blocking "Preparing photo…" caption), so opening feels instant. Gestures
+  use React Native's raw responder props (`onResponderGrant/Move/Release`).
+  The committed removals are previewed by a checkerboard overlay image, while the
+  **in-progress brush drag is drawn live with `react-native-svg`** so the eraser
+  follows the finger without any JS re-encode. Crop handles sit in an
+  un-clipped layer with a dimmed surround.
 
 Toolbar: tool switch, size / tolerance stepper, **Undo**, **Redo**, **Auto-trim**
-(crop tool), **Reset**, **Skip** and **Use photo**.
+(crop tool), **Reset**, **Skip**, **Use photo** and **Discard**.
+
+Feedback: a spinner covers the image while the wand/save is working, and a
+transient caption reports what happened (e.g. "Nothing to trim yet — remove the
+background first.").
 
 ### Integration
 
@@ -132,7 +140,7 @@ Toolbar: tool switch, size / tolerance stepper, **Undo**, **Redo**, **Auto-trim*
   `{ uri, width, height }`.
 - `(tabs)/add.tsx`: after picking, show the editor; **Use photo** feeds the result
   (and its format) to the existing `useCreateItemWithImage`; **Skip** uses the raw
-  pick.
+  pick; **Discard** drops it.
 - `item/[id].tsx`: the two "Replace photo" buttons run through the same editor.
 
 ## 8. Out of scope — automatic removal (future)

@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { Minus, Plus, Redo2, RotateCcw, Undo2 } from "lucide-react-native";
+import Svg, { Polyline } from "react-native-svg";
 
 import {
   containRect,
@@ -46,16 +47,19 @@ const TOOL_OPTIONS: readonly { value: EditorTool; label: string }[] = [
 ];
 
 const CORNERS: readonly CropHandle[] = ["nw", "ne", "sw", "se"];
+const HANDLE = 44;
+const LIVE_STROKE_COLOR = "#e6e6e6";
 
 /**
  * Full-screen crop + manual background-removal editor (docs/IMAGE_EDITOR.md).
  * Gestures use React Native's raw responder props; the removed-background
- * preview is a checkerboard overlay image produced by the imaging core.
+ * preview is a checkerboard overlay image produced by the imaging core, and the
+ * in-progress brush drag is drawn live with `react-native-svg`.
  */
 export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorProps) {
   const { colors } = useTheme();
   const editor = useImageEditor(source);
-  const { dimensions, overlayUri, crop, tool, status } = editor;
+  const { dimensions, previewUri, liveStroke, crop, tool, status, ready, busy } = editor;
 
   const [container, setContainer] = useState({ width: 0, height: 0 });
   const onLayout = (event: LayoutChangeEvent) => {
@@ -71,7 +75,6 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
     [dimensions, container],
   );
 
-  // Start of a crop drag (kept between grant and moves).
   const cropDragRef = useRef<{ x: number; y: number; rect: CropRect } | null>(null);
 
   const handleDone = useCallback(async () => {
@@ -79,12 +82,12 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
     if (result) onDone(result);
   }, [editor, onDone]);
 
-  if (status === "loading") {
+  if (!dimensions && status === "loading") {
     return (
       <Screen scroll={false}>
         <View className="flex-1 items-center justify-center gap-3">
           <ActivityIndicator color={colors.primary} />
-          <Text className="text-muted-foreground">Loading photo…</Text>
+          <Text className="text-muted-foreground">Preparing photo…</Text>
         </View>
       </Screen>
     );
@@ -95,7 +98,9 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
       <Screen scroll={false}>
         <View className="flex-1 justify-center gap-4">
           <Text variant="title">Edit photo</Text>
-          <Text className="text-destructive">{editor.error ?? "This photo could not be loaded."}</Text>
+          <Text className="text-destructive">
+            {editor.error ?? "This photo could not be loaded."}
+          </Text>
           <View className="flex-row gap-3">
             {onDiscard ? (
               <Button variant="ghost" className="flex-1" label="Discard" onPress={onDiscard} />
@@ -107,7 +112,11 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
     );
   }
 
-  const viewRect = layout ? imageRectToView(crop, layout) : null;
+  const viewRect = layout
+    ? imageRectToView(crop, { ...layout, x: 0, y: 0 })
+    : null;
+  const scale = layout?.scale ?? 1;
+
   const toImage = (event: GestureResponderEvent) =>
     layout
       ? mapTouchToImage(
@@ -137,6 +146,13 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
     );
   };
 
+  const hint =
+    tool === "brush"
+      ? "Paint over the background to erase it"
+      : tool === "wand"
+        ? "Tap a background area to remove it"
+        : "Drag the corners to crop";
+
   return (
     <Screen scroll={false} contentContainerClassName="py-2">
       <View className="flex-1 gap-3">
@@ -155,18 +171,9 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
             </Pressable>
           ) : null}
         </View>
-        <Text variant="caption">
-          {tool === "brush"
-            ? "Paint over the background"
-            : tool === "wand"
-              ? "Tap the background"
-              : "Drag the corners to crop"}
-        </Text>
+        <Text variant="caption">{hint}</Text>
 
-        <View
-          className="flex-1 overflow-hidden rounded-lg border border-border bg-muted"
-          onLayout={onLayout}
-        >
+        <View className="flex-1 items-center justify-center" onLayout={onLayout}>
           {layout ? (
             <View
               style={{
@@ -177,81 +184,50 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
                 height: layout.height,
               }}
             >
-              <Image
-                source={{ uri: source.uri }}
-                style={{ width: "100%", height: "100%" }}
-                contentFit="fill"
-              />
-              {overlayUri ? (
+              <View style={{ flex: 1, overflow: "hidden", borderRadius: 12 }}>
                 <Image
-                  source={{ uri: overlayUri }}
+                  source={{ uri: source.uri }}
                   style={StyleSheet.absoluteFill}
                   contentFit="fill"
-                  cachePolicy="none"
+                />
+                {previewUri ? (
+                  <Image
+                    source={{ uri: previewUri }}
+                    style={StyleSheet.absoluteFill}
+                    contentFit="fill"
+                    cachePolicy="none"
+                  />
+                ) : null}
+              </View>
+
+              {liveStroke && liveStroke.points.length > 0 ? (
+                <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+                  <Polyline
+                    points={liveStroke.points
+                      .map((point) => `${point.x * scale},${point.y * scale}`)
+                      .join(" ")}
+                    fill="none"
+                    stroke={LIVE_STROKE_COLOR}
+                    strokeOpacity={0.9}
+                    strokeWidth={liveStroke.radius * 2 * scale}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </Svg>
+              ) : null}
+
+              {ready && tool === "crop" && viewRect ? (
+                <CropOverlay
+                  layout={layout}
+                  rect={viewRect}
+                  color={colors.primary}
+                  onBegin={beginCropDrag}
+                  onMove={moveCropDrag}
+                  crop={crop}
                 />
               ) : null}
 
-              {tool === "crop" && viewRect ? (
-                <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-                  <View
-                    style={{
-                      position: "absolute",
-                      left: viewRect.x,
-                      top: viewRect.y,
-                      width: viewRect.width,
-                      height: viewRect.height,
-                      borderWidth: 2,
-                      borderColor: colors.primary,
-                      backgroundColor: `${colors.primary}1A`,
-                    }}
-                    onStartShouldSetResponder={() => true}
-                    onMoveShouldSetResponder={() => true}
-                    onResponderGrant={(event) => beginCropDrag(event, crop)}
-                    onResponderMove={(event) => moveCropDrag(event, "move")}
-                  />
-                  {CORNERS.map((corner) => {
-                    const cx =
-                      corner === "nw" || corner === "sw"
-                        ? viewRect.x
-                        : viewRect.x + viewRect.width;
-                    const cy =
-                      corner === "nw" || corner === "ne"
-                        ? viewRect.y
-                        : viewRect.y + viewRect.height;
-                    return (
-                      <View
-                        key={corner}
-                        style={{
-                          position: "absolute",
-                          left: cx - 18,
-                          top: cy - 18,
-                          width: 36,
-                          height: 36,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                        onStartShouldSetResponder={() => true}
-                        onMoveShouldSetResponder={() => true}
-                        onResponderGrant={(event) => beginCropDrag(event, crop)}
-                        onResponderMove={(event) => moveCropDrag(event, corner)}
-                      >
-                        <View
-                          style={{
-                            width: 18,
-                            height: 18,
-                            borderRadius: 9,
-                            borderWidth: 2,
-                            borderColor: colors.background,
-                            backgroundColor: colors.primary,
-                          }}
-                        />
-                      </View>
-                    );
-                  })}
-                </View>
-              ) : null}
-
-              {tool === "brush" ? (
+              {ready && tool === "brush" ? (
                 <View
                   style={StyleSheet.absoluteFill}
                   onStartShouldSetResponder={() => true}
@@ -262,16 +238,38 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
                   onResponderTerminate={() => editor.endStroke()}
                 />
               ) : null}
-              {tool === "wand" ? (
+              {ready && tool === "wand" ? (
                 <View
                   style={StyleSheet.absoluteFill}
                   onStartShouldSetResponder={() => true}
                   onResponderGrant={(event) => editor.wandAt(toImage(event))}
                 />
               ) : null}
+
+              {(busy || status === "saving") && (
+                <View
+                  style={StyleSheet.absoluteFill}
+                  className="items-center justify-center bg-black/35"
+                >
+                  <ActivityIndicator color="#ffffff" />
+                </View>
+              )}
+            </View>
+          ) : null}
+
+          {!ready && status === "loading" ? (
+            <View className="items-center gap-2">
+              <ActivityIndicator color={colors.primary} />
+              <Text variant="caption">Preparing photo…</Text>
             </View>
           ) : null}
         </View>
+
+        {editor.notice ? (
+          <Text variant="caption" className="text-center">
+            {editor.notice}
+          </Text>
+        ) : null}
 
         <SegmentedControl options={TOOL_OPTIONS} value={tool} onChange={editor.setTool} />
 
@@ -300,7 +298,6 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
             variant="outline"
             block
             label="Trim to content"
-            disabled={!editor.hasRemovals}
             onPress={editor.autoTrim}
           />
         ) : null}
@@ -339,12 +336,101 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
             className="flex-1"
             label="Use photo"
             loading={status === "saving"}
-            disabled={status === "saving"}
+            disabled={status === "saving" || !ready}
             onPress={() => void handleDone()}
           />
         </View>
       </View>
     </Screen>
+  );
+}
+
+function CropOverlay({
+  layout,
+  rect,
+  color,
+  crop,
+  onBegin,
+  onMove,
+}: {
+  layout: ContainLayout;
+  rect: CropRect;
+  color: string;
+  crop: CropRect;
+  onBegin: (event: GestureResponderEvent, rect: CropRect) => void;
+  onMove: (event: GestureResponderEvent, handle: CropHandle) => void;
+}) {
+  const width = layout.width;
+  const height = layout.height;
+  const right = Math.max(0, width - (rect.x + rect.width));
+  const bottom = Math.max(0, height - (rect.y + rect.height));
+
+  const dim = { backgroundColor: "rgba(0,0,0,0.45)" } as const;
+
+  return (
+    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+      <View style={[dim, { position: "absolute", left: 0, top: 0, width, height: rect.y }]} />
+      <View
+        style={[dim, { position: "absolute", left: 0, top: rect.y + rect.height, width, height: bottom }]}
+      />
+      <View style={[dim, { position: "absolute", left: 0, top: rect.y, width: rect.x, height: rect.height }]} />
+      <View
+        style={[
+          dim,
+          { position: "absolute", left: rect.x + rect.width, top: rect.y, width: right, height: rect.height },
+        ]}
+      />
+
+      <View
+        style={{
+          position: "absolute",
+          left: rect.x,
+          top: rect.y,
+          width: rect.width,
+          height: rect.height,
+          borderWidth: 2,
+          borderColor: color,
+        }}
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderGrant={(event) => onBegin(event, crop)}
+        onResponderMove={(event) => onMove(event, "move")}
+      />
+
+      {CORNERS.map((corner) => {
+        const cx = corner === "nw" || corner === "sw" ? rect.x : rect.x + rect.width;
+        const cy = corner === "nw" || corner === "ne" ? rect.y : rect.y + rect.height;
+        return (
+          <View
+            key={corner}
+            style={{
+              position: "absolute",
+              left: cx - HANDLE / 2,
+              top: cy - HANDLE / 2,
+              width: HANDLE,
+              height: HANDLE,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+            onStartShouldSetResponder={() => true}
+            onMoveShouldSetResponder={() => true}
+            onResponderGrant={(event) => onBegin(event, crop)}
+            onResponderMove={(event) => onMove(event, corner)}
+          >
+            <View
+              style={{
+                width: 20,
+                height: 20,
+                borderRadius: 10,
+                borderWidth: 3,
+                borderColor: "#ffffff",
+                backgroundColor: color,
+              }}
+            />
+          </View>
+        );
+      })}
+    </View>
   );
 }
 

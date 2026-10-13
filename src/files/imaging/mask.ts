@@ -102,26 +102,70 @@ export function floodSelect(
   selection[seedIndex] = 1;
   stack[top += 1] = seedIndex;
 
+  // Neighbours are inlined rather than delegated to a closure: this runs once
+  // per pixel and an allocation per iteration makes the wand visibly slow.
   while (top > 0) {
     const index = stack[top];
     top -= 1;
     const x = index % width;
     const y = (index - x) / width;
 
-    const visit = (next: number) => {
-      if (selection[next] !== 0) return;
-      if (colorDistance(data, next * 4, seed) > tolerance) return;
-      selection[next] = 1;
-      stack[top += 1] = next;
-    };
-
-    if (x > 0) visit(index - 1);
-    if (x < width - 1) visit(index + 1);
-    if (y > 0) visit(index - width);
-    if (y < height - 1) visit(index + width);
+    if (x > 0) {
+      const next = index - 1;
+      if (selection[next] === 0 && colorDistance(data, next * 4, seed) <= tolerance) {
+        selection[next] = 1;
+        stack[top += 1] = next;
+      }
+    }
+    if (x < width - 1) {
+      const next = index + 1;
+      if (selection[next] === 0 && colorDistance(data, next * 4, seed) <= tolerance) {
+        selection[next] = 1;
+        stack[top += 1] = next;
+      }
+    }
+    if (y > 0) {
+      const next = index - width;
+      if (selection[next] === 0 && colorDistance(data, next * 4, seed) <= tolerance) {
+        selection[next] = 1;
+        stack[top += 1] = next;
+      }
+    }
+    if (y < height - 1) {
+      const next = index + width;
+      if (selection[next] === 0 && colorDistance(data, next * 4, seed) <= tolerance) {
+        selection[next] = 1;
+        stack[top += 1] = next;
+      }
+    }
   }
 
   return selection;
+}
+
+/**
+ * Nearest-neighbour upscale of a boolean selection mask. The wand runs on a
+ * downscaled image for speed; this maps its result back to the working mask.
+ */
+export function upscaleSelection(
+  selection: Uint8Array,
+  sourceWidth: number,
+  sourceHeight: number,
+  targetWidth: number,
+  targetHeight: number,
+): Uint8Array {
+  if (sourceWidth === targetWidth && sourceHeight === targetHeight) return selection;
+  const out = new Uint8Array(targetWidth * targetHeight);
+  for (let y = 0; y < targetHeight; y += 1) {
+    const sy = Math.min(sourceHeight - 1, Math.floor((y * sourceHeight) / targetHeight));
+    const srcRow = sy * sourceWidth;
+    const dstRow = y * targetWidth;
+    for (let x = 0; x < targetWidth; x += 1) {
+      const sx = Math.min(sourceWidth - 1, Math.floor((x * sourceWidth) / targetWidth));
+      out[dstRow + x] = selection[srcRow + sx];
+    }
+  }
+  return out;
 }
 
 /**

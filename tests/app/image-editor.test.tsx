@@ -59,6 +59,8 @@ describe("ImageEditor", () => {
     await renderEditor({ onDone: jest.fn(), onSkip: jest.fn() });
 
     expect(await screen.findByText("Edit photo")).toBeTruthy();
+    // The image is laid out immediately; the pixel buffer loads after.
+    await waitFor(() => expect(screen.queryByText("Preparing photo…")).toBeNull());
     // Default tool is the brush.
     expect(screen.getByText("Brush size")).toBeTruthy();
 
@@ -91,7 +93,8 @@ describe("ImageEditor", () => {
     const onDone = jest.fn();
     await renderEditor({ onDone, onSkip: jest.fn() });
 
-    await fireEvent.press(await screen.findByText("Use photo"));
+    await waitFor(() => expect(screen.queryByText("Preparing photo…")).toBeNull());
+    await fireEvent.press(screen.getByText("Use photo"));
 
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     expect(onDone).toHaveBeenCalledWith({

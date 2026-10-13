@@ -17,8 +17,12 @@ import type { MaskImage, RgbaImage } from "./imaging/types";
  * its dependency (`iobuffer`) needs at module load.
  */
 
-/** Long edge of the editable working image. Matches the stored full image cap. */
-export const EDITED_MAX_SIZE = 1600;
+/**
+ * Long edge of the editable working image. Deliberately below the stored cap
+ * (`FULL_MAX_SIZE` 1600): decoding/encoding a large PNG in JS is the main cost
+ * on the editor's opening and save, and 1080px is ample for a wardrobe photo.
+ */
+export const EDITED_MAX_SIZE = 1080;
 
 export interface ImageSize {
   width: number;
