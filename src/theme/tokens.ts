@@ -92,6 +92,17 @@ export const fontSize = {
   "3xl": 34,
 } as const;
 
+/**
+ * Fixed layout metrics shared between the floating tab bar and the screen
+ * shell, so the bar's footprint lives in exactly one place. `tabBarHeight` is
+ * the visual height of the pill; `tabBarMargin` is the gap between the pill and
+ * the screen edge (before the safe-area inset is added on top).
+ */
+export const layout = {
+  tabBarHeight: 64,
+  tabBarMargin: 12,
+} as const;
+
 export function paletteFor(scheme: ThemeScheme): Palette {
   return palettes[scheme];
 }

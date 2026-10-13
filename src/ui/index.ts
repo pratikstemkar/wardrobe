@@ -1,3 +1,4 @@
+export * from "./app-tab-bar";
 export * from "./button";
 export * from "./card";
 export * from "./chip";
@@ -10,8 +11,10 @@ export * from "./list-item";
 export * from "./option-chips";
 export * from "./score-bar";
 export * from "./screen";
+export * from "./screen-header";
 export * from "./segmented-control";
 export * from "./sheet";
 export * from "./skeleton";
+export * from "./tab-bar-visibility";
 export * from "./text";
 export * from "./theme-switcher";

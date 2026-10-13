@@ -9,7 +9,7 @@ import { CATEGORY_OPTIONS, STATUS_OPTIONS } from "@/core/types/labels";
 import { useItemCounts, useItems } from "@/data/hooks";
 import { ItemCard } from "@/features/wardrobe/item-card";
 import { useTheme } from "@/theme";
-import { Button, EmptyState, Input, OptionChips, Screen, Skeleton, Text } from "@/ui";
+import { Button, EmptyState, Input, OptionChips, Screen, ScreenHeader, Skeleton } from "@/ui";
 
 export default function WardrobeScreen() {
   const router = useRouter();
@@ -45,17 +45,15 @@ export default function WardrobeScreen() {
   return (
     <Screen>
       <View className="gap-4 pt-4">
-        <View className="gap-1">
-          <Text variant="caption">WARDROBE</Text>
-          <Text variant="display">
-            {total} {total === 1 ? "item" : "items"}
-          </Text>
-          {counts ? (
-            <Text className="text-muted-foreground">
-              {counts.available} ready · {counts.laundry} in laundry · {counts.archived} archived
-            </Text>
-          ) : null}
-        </View>
+        <ScreenHeader
+          caption="WARDROBE"
+          title={`${total} ${total === 1 ? "item" : "items"}`}
+          description={
+            counts
+              ? `${counts.available} ready · ${counts.laundry} in laundry · ${counts.archived} archived`
+              : undefined
+          }
+        />
 
         <Input
           placeholder="Search your wardrobe"

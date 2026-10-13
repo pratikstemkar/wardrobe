@@ -2,7 +2,7 @@ import { View } from "react-native";
 import { History as HistoryIcon } from "lucide-react-native";
 
 import { useTheme } from "@/theme";
-import { EmptyState, Screen, Text } from "@/ui";
+import { EmptyState, Screen, ScreenHeader } from "@/ui";
 
 export default function HistoryScreen() {
   const { colors } = useTheme();
@@ -10,13 +10,11 @@ export default function HistoryScreen() {
   return (
     <Screen>
       <View className="gap-4 pt-4">
-        <View className="gap-1">
-          <Text variant="caption">HISTORY</Text>
-          <Text variant="display">Outfits worn</Text>
-          <Text className="text-muted-foreground">
-            A log of what you actually wore, so recommendations can avoid repeats.
-          </Text>
-        </View>
+        <ScreenHeader
+          caption="HISTORY"
+          title="Outfits worn"
+          description="A log of what you actually wore, so recommendations can avoid repeats."
+        />
 
         <EmptyState
           icon={<HistoryIcon size={26} color={colors.primary} />}

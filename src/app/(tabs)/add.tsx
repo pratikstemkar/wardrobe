@@ -12,7 +12,7 @@ import { ImageEditor } from "@/features/image-editor/image-editor";
 import type { EditedImage } from "@/features/image-editor/use-image-editor";
 import type { ImageFormat } from "@/files/image-paths";
 import { useTheme } from "@/theme";
-import { Button, Card, Screen, Text } from "@/ui";
+import { Button, Card, Screen, ScreenHeader, Text, useHideTabBar } from "@/ui";
 
 export default function AddScreen() {
   const router = useRouter();
@@ -24,6 +24,9 @@ export default function AddScreen() {
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [imageFormat, setImageFormat] = useState<ImageFormat>("jpg");
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  // The editor has its own bottom controls — get the floating bar out of the way.
+  useHideTabBar(pendingPick !== null);
 
   const pick = async (source: "camera" | "library") => {
     const picked =
@@ -70,13 +73,11 @@ export default function AddScreen() {
     return (
       <Screen>
         <View className="gap-4 pt-4">
-          <View className="gap-1">
-            <Text variant="caption">ADD CLOTHING</Text>
-            <Text variant="display">New piece</Text>
-            <Text className="text-muted-foreground">
-              Capture a photo, then describe the item. Everything stays on your device.
-            </Text>
-          </View>
+          <ScreenHeader
+            caption="ADD CLOTHING"
+            title="New piece"
+            description="Capture a photo, then describe the item. Everything stays on your device."
+          />
 
           <Card className="gap-4">
             <Button

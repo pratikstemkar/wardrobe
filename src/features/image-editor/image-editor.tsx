@@ -108,7 +108,7 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
 
   if (!dimensions && status === "loading") {
     return (
-      <Screen scroll={false}>
+      <Screen scroll={false} bottomSpace="safe-area">
         <View className="flex-1 items-center justify-center gap-3">
           <ActivityIndicator color={colors.primary} />
           <Text className="text-muted-foreground">Preparing photo…</Text>
@@ -119,7 +119,7 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
 
   if (!dimensions) {
     return (
-      <Screen scroll={false}>
+      <Screen scroll={false} bottomSpace="safe-area">
         <View className="flex-1 justify-center gap-4">
           <Text variant="title">Edit photo</Text>
           <Text className="text-destructive">
@@ -186,7 +186,7 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
           : "Drag the corners to crop";
 
   return (
-    <Screen scroll={false} contentContainerClassName="py-2">
+    <Screen scroll={false} bottomSpace="safe-area" contentContainerClassName="py-2">
       <View className="flex-1 gap-3">
         <View className="flex-row items-center justify-between">
           <Text variant="heading">Edit photo</Text>

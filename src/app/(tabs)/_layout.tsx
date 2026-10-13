@@ -1,22 +1,14 @@
 import { Tabs } from "expo-router";
 import { CalendarDays, History, Plus, Shirt, User } from "lucide-react-native";
 
-import { useTheme } from "@/theme";
+import { AppTabBar } from "@/ui/app-tab-bar";
 
 export default function TabsLayout() {
-  const { colors } = useTheme();
-
   return (
     <Tabs
+      tabBar={(props) => <AppTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.mutedForeground,
-        tabBarStyle: {
-          backgroundColor: colors.card,
-          borderTopColor: colors.border,
-        },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
       }}
     >
       <Tabs.Screen

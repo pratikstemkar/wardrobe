@@ -1,5 +1,6 @@
 import {
   hexToChannels,
+  layout,
   paletteCssVars,
   palettes,
   themeVarsFor,
@@ -47,5 +48,10 @@ describe("design tokens", () => {
         expect(vars[paletteCssVars[key]]).toBe(hexToChannels(palettes[scheme][key]));
       }
     }
+  });
+
+  it("exposes positive tab-bar layout metrics", () => {
+    expect(layout.tabBarHeight).toBeGreaterThan(0);
+    expect(layout.tabBarMargin).toBeGreaterThanOrEqual(0);
   });
 });
