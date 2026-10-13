@@ -412,6 +412,14 @@ differ — same layout, hierarchy, components.
 | `danger` | `#E0654F` | `#C2482F` |
 | `success` | `#7FA66A` | `#4E7A3D` |
 
+**Colour schemes.** The table above is the default *Warm* palette. The app ships
+several palettes (Catppuccin Latte/Frappé/Macchiato/Mocha, Dracula/Alucard,
+Nord, Gruvbox, Rosé Pine, Solarized, Tokyo Night) and the user picks one
+directly — there is no separate light/dark toggle. Every palette fills the same
+ten semantic tokens, so all screens restyle automatically. Palettes live in
+`src/theme/palettes.ts`; each carries an `appearance` (`light`/`dark`) used only
+for native chrome (status bar, NativeWind's `dark:` variants).
+
 Typography: display serif (bundled via expo-font — e.g. Playfair Display) for
 headers/numbers; system sans for body/UI. Scale: 12/14/16/18/22/28/34.
 Spacing: 4pt base (`1..16`). Radii: sm 6, md 12, lg 20, full. Elevation: layered

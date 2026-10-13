@@ -6,11 +6,11 @@ import { mockColors } from "./theme-mock";
 
 jest.mock("@/theme", () => ({
   useTheme: () => ({
-    mode: "system",
-    scheme: "light",
+    paletteId: "warm",
+    appearance: "light",
     colors: mockColors,
     vars: {},
-    setMode: jest.fn(),
+    setPaletteId: jest.fn(),
   }),
 }));
 

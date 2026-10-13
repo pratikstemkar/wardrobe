@@ -6,6 +6,7 @@ import { occasionSchema, patternSchema } from "./enums";
 /** `app_settings` keys (DATA_MODEL §4). */
 export const SETTINGS_KEYS = {
   themeMode: "theme.mode",
+  themePalette: "theme.palette",
   stylePreferences: "prefs.style",
   seasonPreferences: "prefs.season",
   todayPlan: "today.plan",

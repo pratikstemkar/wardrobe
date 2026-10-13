@@ -1,5 +1,6 @@
 import type { SqliteExecutor } from "../sql";
 
+import { createBackupRepository, type BackupRepository } from "./backup";
 import { createFeedbackRepository, type FeedbackRepository } from "./feedback";
 import { createHistoryRepository, type HistoryRepository } from "./history";
 import { createItemsRepository, type ItemsRepository } from "./items";
@@ -15,6 +16,7 @@ export interface Repositories {
   feedback: FeedbackRepository;
   weights: WeightsRepository;
   settings: SettingsRepository;
+  backup: BackupRepository;
 }
 
 export interface CreateRepositoriesOptions {
@@ -43,9 +45,17 @@ export function createRepositories(options: CreateRepositoriesOptions): Reposito
     feedback: createFeedbackRepository(context),
     weights: createWeightsRepository(context),
     settings: createSettingsRepository(context),
+    backup: createBackupRepository(context),
   };
 }
 
+export type {
+  BackupDump,
+  BackupRepository,
+  BackupTable,
+  RestoreMode,
+  RestoreReport,
+} from "./backup";
 export type {
   FeedbackRepository,
   HistoryRepository,

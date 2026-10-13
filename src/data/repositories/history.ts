@@ -26,6 +26,8 @@ export interface HistoryRepository {
   /** Most recent wear timestamp for an outfit, or null if never worn. */
   lastWornAt(outfitId: string): Promise<string | null>;
   countWorn(outfitId: string): Promise<number>;
+  /** Total wear log entries (profile stats). */
+  count(): Promise<number>;
 }
 
 export function createHistoryRepository(context: RepositoryContext): HistoryRepository {
@@ -101,6 +103,12 @@ export function createHistoryRepository(context: RepositoryContext): HistoryRepo
       const row = await db.getFirstAsync<{ count: number }>(
         "SELECT COUNT(*) AS count FROM outfit_history WHERE outfit_id = ?",
         [outfitId],
+      );
+      return Number(row?.count ?? 0);
+    },
+    count: async () => {
+      const row = await db.getFirstAsync<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM outfit_history",
       );
       return Number(row?.count ?? 0);
     },

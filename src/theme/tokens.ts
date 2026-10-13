@@ -1,14 +1,10 @@
 /**
- * Design tokens (ARCHITECTURE §9). Single source of truth for the palette;
- * `themeVarsFor()` derives the CSS variables consumed by NativeWind utilities
- * (`bg-background`, `text-foreground`, …) so the token values live in exactly
- * one place.
+ * Design tokens (ARCHITECTURE §9). Primitives and the CSS-variable bridge;
+ * the concrete colour schemes live in `palettes.ts`.
  *
  * This module is intentionally platform-agnostic (no React Native imports) so
  * it can be unit tested in a plain Node environment.
  */
-
-import type { ThemeScheme } from "./resolve-scheme";
 
 export interface Palette {
   background: string;
@@ -22,33 +18,6 @@ export interface Palette {
   destructive: string;
   success: string;
 }
-
-export const palettes: Record<ThemeScheme, Palette> = {
-  light: {
-    background: "#FAF7F2", // warm off-white
-    foreground: "#1C1917",
-    card: "#FFFFFF",
-    muted: "#F3EFE8",
-    mutedForeground: "#6B6660",
-    border: "#E5DFD5",
-    primary: "#B98420", // ochre (darkened for contrast on light)
-    primaryForeground: "#FFFFFF",
-    destructive: "#C2482F",
-    success: "#4E7A3D",
-  },
-  dark: {
-    background: "#121110", // deep warm charcoal
-    foreground: "#F5F1EA", // warm white
-    card: "#1C1B1A",
-    muted: "#262524",
-    mutedForeground: "#A8A29E",
-    border: "#33302D",
-    primary: "#D9A441", // ochre
-    primaryForeground: "#121110",
-    destructive: "#E0654F",
-    success: "#7FA66A",
-  },
-};
 
 /** Maps palette keys to the CSS variable names used by tailwind.config.js. */
 export const paletteCssVars: Record<keyof Palette, string> = {
@@ -103,10 +72,6 @@ export const layout = {
   tabBarMargin: 12,
 } as const;
 
-export function paletteFor(scheme: ThemeScheme): Palette {
-  return palettes[scheme];
-}
-
 /** Convert a `#RRGGBB` string into the space-separated RGB channels Tailwind expects. */
 export function hexToChannels(hex: string): string {
   const value = hex.replace("#", "");
@@ -120,15 +85,14 @@ export function hexToChannels(hex: string): string {
 }
 
 /**
- * Build the CSS variable map for a scheme, e.g.
+ * Build the CSS variable map for a palette, e.g.
  * `{ "--c-background": "250 247 242", ... }`. Feed it to NativeWind's `vars()`.
  */
-export function themeVarsFor(scheme: ThemeScheme): Record<string, string> {
-  const palette = palettes[scheme];
+export function themeVarsFor(colors: Palette): Record<string, string> {
   return Object.fromEntries(
     (Object.keys(paletteCssVars) as (keyof Palette)[]).map((key) => [
       paletteCssVars[key],
-      hexToChannels(palette[key]),
+      hexToChannels(colors[key]),
     ]),
   );
 }

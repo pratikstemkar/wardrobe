@@ -14,7 +14,7 @@ import {
 } from "@/core/types/settings";
 
 import { useRepositories } from "../provider";
-import { settingsKeys } from "./query-keys";
+import { recommendationKeys, settingsKeys } from "./query-keys";
 
 export function useStylePreferences() {
   const repositories = useRepositories();
@@ -49,10 +49,15 @@ export function useSaveStylePreferences() {
   return useMutation({
     mutationFn: (preferences: StylePreferences) =>
       repositories.settings.set(SETTINGS_KEYS.stylePreferences, preferences),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: settingsKeys.one(SETTINGS_KEYS.stylePreferences),
-      }),
+    onSuccess: async () => {
+      // Style preferences feed the engine, so today's recommendations must re-rank.
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: settingsKeys.one(SETTINGS_KEYS.stylePreferences),
+        }),
+        queryClient.invalidateQueries({ queryKey: recommendationKeys.all }),
+      ]);
+    },
   });
 }
 
@@ -63,10 +68,15 @@ export function useSaveSeasonPreferences() {
   return useMutation({
     mutationFn: (preferences: SeasonPreferences) =>
       repositories.settings.set(SETTINGS_KEYS.seasonPreferences, preferences),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: settingsKeys.one(SETTINGS_KEYS.seasonPreferences),
-      }),
+    onSuccess: async () => {
+      // Season preferences change the engine's filtering, so refresh recommendations.
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: settingsKeys.one(SETTINGS_KEYS.seasonPreferences),
+        }),
+        queryClient.invalidateQueries({ queryKey: recommendationKeys.all }),
+      ]);
+    },
   });
 }
 

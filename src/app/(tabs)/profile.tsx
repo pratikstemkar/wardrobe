@@ -1,23 +1,38 @@
+import { useCallback } from "react";
 import { View } from "react-native";
-import { Settings as SettingsIcon, SlidersHorizontal } from "lucide-react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { Heart, Settings as SettingsIcon, SlidersHorizontal } from "lucide-react-native";
 
+import { useProfileStats } from "@/data/hooks";
 import { appVersionLabel } from "@/lib/app-version";
 import { useTheme } from "@/theme";
-import { Card, ListItem, Screen, ScreenHeader, Text, ThemeSwitcher } from "@/ui";
+import { Card, ListItem, Screen, ScreenHeader, Stat, Text } from "@/ui";
 
 export default function ProfileScreen() {
+  const router = useRouter();
   const { colors } = useTheme();
+  const stats = useProfileStats();
+
+  // Counts can change from any tab, so refresh whenever Profile comes into focus.
+  const refetch = stats.refetch;
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
+
+  const data = stats.data;
 
   return (
     <Screen>
       <View className="gap-5 pt-4">
-        <ScreenHeader caption="PROFILE" title="Preferences" />
+        <ScreenHeader caption="PROFILE" title="Your wardrobe" />
 
-        <View className="gap-3">
-          <Text variant="label" className="text-muted-foreground">
-            Appearance
-          </Text>
-          <ThemeSwitcher />
+        <View className="flex-row gap-2">
+          <Stat label="Items" value={data?.items ?? "—"} />
+          <Stat label="Outfits" value={data?.outfits ?? "—"} />
+          <Stat label="Favourites" value={data?.favourites ?? "—"} />
+          <Stat label="Worn" value={data?.wears ?? "—"} />
         </View>
 
         <View className="gap-3">
@@ -26,25 +41,37 @@ export default function ProfileScreen() {
           </Text>
           <ListItem
             label="Style preferences"
-            description="Preferred colours, occasions and patterns"
+            description="Preferred colours, occasions, patterns and season"
             icon={<SlidersHorizontal size={20} color={colors.mutedForeground} />}
             chevron
-            disabled
+            onPress={() => router.push("/preferences")}
           />
           <ListItem
+            label="Favourites"
+            description="Outfits you've marked to keep"
+            icon={<Heart size={20} color={colors.mutedForeground} />}
+            chevron
+            onPress={() => router.push("/favourites")}
+          />
+        </View>
+
+        <View className="gap-3">
+          <Text variant="label" className="text-muted-foreground">
+            Data
+          </Text>
+          <ListItem
             label="Settings"
-            description="Backup, restore and data management"
+            description="Appearance, backup, restore and data management"
             icon={<SettingsIcon size={20} color={colors.mutedForeground} />}
             chevron
-            disabled
+            onPress={() => router.push("/settings")}
           />
         </View>
 
         <Card className="gap-1">
           <Text variant="label">Offline by design</Text>
           <Text className="text-muted-foreground">
-            Your wardrobe never leaves this device. No account, no cloud, no
-            tracking.
+            Your wardrobe never leaves this device. No account, no cloud, no tracking.
           </Text>
         </Card>
 

@@ -33,6 +33,7 @@ const expoFileSystem: ImageFileSystem = {
     if (!directory.exists) return [];
     return directory.list().map((entry) => Paths.basename(entry.uri));
   },
+  toUri: (relativePath) => new File(Paths.document, relativePath).uri,
 };
 
 /** Resize + compression via expo-image-manipulator's context API. */

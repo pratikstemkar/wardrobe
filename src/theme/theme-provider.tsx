@@ -7,23 +7,30 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useColorScheme as useSystemColorScheme } from "react-native";
 import { useColorScheme as useNativeWindColorScheme, vars } from "nativewind";
 
-import { resolveScheme, type ThemeMode, type ThemeScheme } from "./resolve-scheme";
+import {
+  DEFAULT_PALETTE_ID,
+  paletteTheme,
+  type Appearance,
+  type PaletteId,
+  type PaletteTheme,
+} from "./palettes";
 import { themeStorage, type ThemeStorage } from "./theme-storage";
-import { paletteFor, themeVarsFor, type Palette } from "./tokens";
+import { themeVarsFor, type Palette } from "./tokens";
 
 export interface ThemeContextValue {
-  /** User preference: light, dark or follow the system. */
-  mode: ThemeMode;
-  /** Concrete scheme currently applied. */
-  scheme: ThemeScheme;
+  /** Id of the active colour scheme. */
+  paletteId: PaletteId;
+  /** Active scheme metadata (name, family, appearance). */
+  palette: PaletteTheme;
+  /** Light/dark appearance of the active scheme, for native chrome. */
+  appearance: Appearance;
   /** Literal palette values, for APIs that need real colours (StatusBar, nav). */
   colors: Palette;
-  /** NativeWind style object carrying the CSS variables for the active scheme. */
+  /** NativeWind style object carrying the CSS variables for the active palette. */
   vars: Record<string, string>;
-  setMode: (mode: ThemeMode) => void;
+  setPaletteId: (id: PaletteId) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -31,41 +38,37 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export interface ThemeProviderProps {
   children: ReactNode;
   /**
-   * Persistence for the theme choice. Defaults to the in-memory Phase 1 stub;
-   * the app passes the SQLite-backed storage once the database is open.
+   * Persistence for the palette choice. Defaults to the in-memory stub; the app
+   * passes the SQLite-backed storage once the database is open.
    */
   storage?: ThemeStorage;
 }
 
 export function ThemeProvider({ children, storage = themeStorage }: ThemeProviderProps) {
-  const { colorScheme, setColorScheme } = useNativeWindColorScheme();
-  const systemScheme = useSystemColorScheme();
-  const [mode, setModeState] = useState<ThemeMode>("system");
+  const { setColorScheme } = useNativeWindColorScheme();
+  const [paletteId, setPaletteIdState] = useState<PaletteId>(DEFAULT_PALETTE_ID);
 
-  // Push the user's preference into NativeWind so `dark:` variants (and the
-  // `colorScheme` value) stay in sync everywhere.
-  useEffect(() => {
-    setColorScheme(mode);
-  }, [mode, setColorScheme]);
-
-  // Restore the persisted preference (SQLite-backed once Phase 2 is wired).
+  // Restore the persisted palette once storage is available.
   useEffect(() => {
     let active = true;
     void storage.get().then((stored) => {
-      if (active && stored) {
-        setModeState(stored);
-      }
+      if (active && stored) setPaletteIdState(stored);
     });
     return () => {
       active = false;
     };
   }, [storage]);
 
-  const scheme = resolveScheme(mode, colorScheme ?? systemScheme);
+  const palette = paletteTheme(paletteId);
 
-  const setMode = useCallback(
-    (next: ThemeMode) => {
-      setModeState(next);
+  // Keep NativeWind's colour scheme in sync so any `dark:` variants resolve.
+  useEffect(() => {
+    setColorScheme(palette.appearance);
+  }, [palette.appearance, setColorScheme]);
+
+  const setPaletteId = useCallback(
+    (next: PaletteId) => {
+      setPaletteIdState(next);
       void storage.set(next);
     },
     [storage],
@@ -73,13 +76,14 @@ export function ThemeProvider({ children, storage = themeStorage }: ThemeProvide
 
   const value = useMemo<ThemeContextValue>(
     () => ({
-      mode,
-      scheme,
-      colors: paletteFor(scheme),
-      vars: vars(themeVarsFor(scheme)),
-      setMode,
+      paletteId,
+      palette,
+      appearance: palette.appearance,
+      colors: palette.colors,
+      vars: vars(themeVarsFor(palette.colors)),
+      setPaletteId,
     }),
-    [mode, scheme, setMode],
+    [paletteId, palette, setPaletteId],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

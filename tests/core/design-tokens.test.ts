@@ -1,8 +1,17 @@
 import {
+  PALETTES,
+  PALETTE_IDS,
+  PALETTE_LIST,
+  DEFAULT_PALETTE_ID,
+  isPaletteId,
+  paletteColors,
+  paletteTheme,
+  type PaletteId,
+} from "@/theme/palettes";
+import {
   hexToChannels,
   layout,
   paletteCssVars,
-  palettes,
   themeVarsFor,
   type Palette,
 } from "@/theme/tokens";
@@ -10,23 +19,32 @@ import {
 const paletteKeys = Object.keys(paletteCssVars) as (keyof Palette)[];
 
 describe("design tokens", () => {
-  it("defines the same colour keys for light and dark", () => {
-    expect(Object.keys(palettes.light).sort()).toEqual(
-      Object.keys(palettes.dark).sort(),
-    );
-  });
-
-  it("gives every palette entry a CSS variable mapping", () => {
-    for (const key of Object.keys(palettes.light)) {
-      expect(paletteCssVars[key as keyof Palette]).toBeDefined();
+  it("gives every palette the same colour keys", () => {
+    for (const id of PALETTE_IDS) {
+      expect(Object.keys(PALETTES[id].colors).sort()).toEqual([...paletteKeys].sort());
     }
   });
 
-  it("uses six-digit hex values", () => {
-    for (const scheme of ["light", "dark"] as const) {
+  it("maps every palette entry to a CSS variable", () => {
+    for (const key of paletteKeys) {
+      expect(paletteCssVars[key]).toBeDefined();
+    }
+  });
+
+  it("uses six-digit hex values everywhere", () => {
+    for (const id of PALETTE_IDS) {
       for (const key of paletteKeys) {
-        expect(palettes[scheme][key]).toMatch(/^#[0-9a-fA-F]{6}$/);
+        expect(PALETTES[id].colors[key]).toMatch(/^#[0-9a-fA-F]{6}$/);
       }
+    }
+  });
+
+  it("lists each palette once, in id order, with a valid default", () => {
+    expect(PALETTE_LIST.map((theme) => theme.id)).toEqual([...PALETTE_IDS]);
+    expect(new Set(PALETTE_IDS).size).toBe(PALETTE_IDS.length);
+    expect(isPaletteId(DEFAULT_PALETTE_ID)).toBe(true);
+    for (const theme of PALETTE_LIST) {
+      expect(["light", "dark"]).toContain(theme.appearance);
     }
   });
 
@@ -41,13 +59,19 @@ describe("design tokens", () => {
     expect(() => hexToChannels("#gggggg")).toThrow();
   });
 
-  it("derives CSS variables that match the palette for both schemes", () => {
-    for (const scheme of ["light", "dark"] as const) {
-      const vars = themeVarsFor(scheme);
+  it("derives CSS variables that match each palette", () => {
+    for (const id of PALETTE_IDS) {
+      const vars = themeVarsFor(PALETTES[id].colors);
       for (const key of paletteKeys) {
-        expect(vars[paletteCssVars[key]]).toBe(hexToChannels(palettes[scheme][key]));
+        expect(vars[paletteCssVars[key]]).toBe(hexToChannels(PALETTES[id].colors[key]));
       }
     }
+  });
+
+  it("falls back to the default palette for unknown ids", () => {
+    expect(paletteTheme("nope" as PaletteId).id).toBe(DEFAULT_PALETTE_ID);
+    expect(paletteTheme(null).id).toBe(DEFAULT_PALETTE_ID);
+    expect(paletteColors("nope" as PaletteId)).toEqual(PALETTES[DEFAULT_PALETTE_ID].colors);
   });
 
   it("exposes positive tab-bar layout metrics", () => {
