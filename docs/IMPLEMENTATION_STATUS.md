@@ -1,10 +1,10 @@
 # Wardrobe AI — Implementation Status
 
 > Tracker. Legend: ⚪ not started · 🟡 in progress/review · 🟢 done · 🔴 blocked · 🔵 deferred
-> Updated: 2026-10-12 — **Phases 1–5 complete** (foundation + design system;
-> SQLite data layer + image lifecycle; wardrobe CRUD & photo import; the
-> deterministic recommendation engine; Today + outfit details), verified end to
-> end. Next: Phase 6 (outfit builder, favourites & history).
+> Updated: 2026-10-13 — **Phases 1–5 complete** plus the image editor, and a
+> Profile/Preferences/Settings pass: profile hub with stats, the style &
+> season preferences screen, a favourites list, and validated ZIP backup &
+> restore. Next: Phase 6 (outfit builder + history content) and Phase 10 (QA).
 
 ## Phase board
 
@@ -16,9 +16,9 @@
 | 3 | Wardrobe CRUD & photo import | 🟢 done | L | 2 |
 | 4 | Recommendation engine | 🟢 done | L | 2 |
 | 5 | Today screen & outfit details | 🟢 done | M | 3, 4 |
-| 6 | Outfit builder, favorites & history | ⚪ | M | 5 |
-| 7 | Preferences & personalization | ⚪ | S | 5 |
-| 8 | Backup & restore | ⚪ | M | 2 |
+| 6 | Outfit builder, favorites & history | 🟡 | M | 5 |
+| 7 | Preferences & personalization | 🟢 | S | 5 |
+| 8 | Backup & restore | 🟢 | M | 2 |
 | 9 | On-device AI — deferred post-MVP | 🔵 deferred | L | resume later |
 | 10 | QA & release prep | ⚪ | M | 1–8 |
 
@@ -241,25 +241,48 @@ Notes / deviations
   gained an interactive **Zoom to crop** mode that fits the cropped region to the
   viewport.
 
-## Phase 6 — Builder, favorites & history ⚪
+## Phase 6 — Builder, favorites & history 🟡
 
+- [x] Favourites list (`/favourites`) — outfits where `is_favorite`, with piece
+      thumbnails, reachable from Profile
 - [ ] Builder: per-role selection, live validity + score preview, save custom
-- [ ] Favorites list; history grouped by date + filters; per-item wear counts
+- [ ] History content: grouped by date + filters; per-item wear counts
 - [ ] History snapshots render after source item deletion
 
-## Phase 7 — Preferences ⚪
+## Phase 7 — Preferences & personalization 🟢
 
-- [ ] Preferred/disliked colors, occasions, formality bias, patterns, season
-- [ ] Persist via settings repo; engine consumes live
-- [ ] Test: "dislike red" demotes red outfits on fixture wardrobe
+- [x] `/preferences`: preferred/disliked colours (mutually exclusive), common
+      occasions, preferred patterns, formality bias, hemisphere + season mode
+- [x] Persisted via the settings repo; the engine consumes it live
+- [x] Saving preferences invalidates recommendations so the ranking updates
+- [x] Tests: preferences screen, and "dislike red demotes the red outfit" on a
+      fixture wardrobe
 
-## Phase 8 — Backup & restore ⚪
+Notes
+- The screen mounts the form only once the stored values have loaded, so the
+  draft never fights the async query (and avoids setState-in-effect).
 
-- [ ] fflate spike (200-image zip, time/memory bounds)
-- [ ] Export: manifest + data.json + images → share sheet
-- [ ] Import: staging, caps, traversal guard, SHA-256 verify, zod rows,
-      merge / replace-all, single transaction, rollback on failure
-- [ ] Round-trip + hostile-archive tests green
+## Phase 8 — Backup & restore 🟢
+
+- [x] Pure `src/backup/*` on fflate: manifest/format zod schemas, export,
+      import with size caps, path-traversal guard, SHA-256 verification and a
+      versioned-migrator scaffold
+- [x] Backup repository: `dump` / `restore(merge | replace)` / `wipe` over all
+      seven tables, every row re-validated at the boundary
+- [x] Export → share sheet; import → document picker, merge/replace choice,
+      automatic pre-replace safety export
+- [x] Restore writes full images, then regenerates thumbnails (backups ship
+      full images only) and rolls back written files on failure
+- [x] Settings screen: appearance, backup & restore, double-confirmed
+      "delete all data" (wipes rows + managed images, resets the theme)
+- [x] Tests: archive round-trip + all rejection paths, repository dump/restore/
+      wipe, thumbnail regeneration
+
+Notes
+- Backup files include full images only; thumbnails are rebuilt on import via
+  `ImageStore.regenerateThumbnail`.
+- fflate runs in-memory with hard caps (manifest ≤ 1 MB, data ≤ 50 MB, ≤ 5000
+  images, ≤ 20 MB each); a large-wardrobe timing spike remains a Phase 10 task.
 
 ## Phase 9 — On-device AI — 🔵 DEFERRED (post-MVP)
 
