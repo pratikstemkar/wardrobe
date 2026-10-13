@@ -39,6 +39,12 @@ export const settingsKeys = {
   one: (key: string) => [...settingsKeys.all, key] as const,
 };
 
+/** Aggregated counts shown on the Profile hub. */
+export const profileKeys = {
+  all: ["profile"] as const,
+  stats: () => [...profileKeys.all, "stats"] as const,
+};
+
 /** Recommendation results, keyed by the seed + occasion that produced them. */
 export const recommendationKeys = {
   all: ["recommendations"] as const,

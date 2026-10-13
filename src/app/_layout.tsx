@@ -10,14 +10,14 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { RepositoriesProvider } from "@/data/provider";
 import { useAppDatabase } from "@/data/use-app-database";
 import { ThemeProvider, useTheme } from "@/theme";
-import { palettes } from "@/theme/tokens";
+import { DEFAULT_PALETTE_ID, paletteColors } from "@/theme/palettes";
 
 function RootNavigator() {
-  const { colors, scheme, vars: themeVars } = useTheme();
+  const { colors, appearance, vars: themeVars } = useTheme();
 
   return (
     <View style={[themeVars, { flex: 1, backgroundColor: colors.background }]}>
-      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      <StatusBar style={appearance === "dark" ? "light" : "dark"} />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -35,7 +35,7 @@ function RootNavigator() {
  * literal token values rather than NativeWind classes.
  */
 function BootScreen({ message, busy }: { message: string; busy: boolean }) {
-  const { background, foreground } = palettes.light;
+  const { background, foreground } = paletteColors(DEFAULT_PALETTE_ID);
   return (
     <View
       style={{

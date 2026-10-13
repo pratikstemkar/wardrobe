@@ -25,6 +25,8 @@ export interface HistoryRepository {
   remove(id: string): Promise<void>;
   /** Deletes the entire wear log. */
   clear(): Promise<void>;
+  /** Total wear log entries (profile stats). */
+  count(): Promise<number>;
 }
 
 export function createHistoryRepository(context: RepositoryContext): HistoryRepository {
@@ -112,6 +114,11 @@ export function createHistoryRepository(context: RepositoryContext): HistoryRepo
     },
     clear: async () => {
       await db.runAsync("DELETE FROM outfit_history");
+    count: async () => {
+      const row = await db.getFirstAsync<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM outfit_history",
+      );
+      return Number(row?.count ?? 0);
     },
   };
 }

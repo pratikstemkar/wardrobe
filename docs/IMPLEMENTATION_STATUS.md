@@ -6,6 +6,11 @@
 > deterministic recommendation engine; Today + outfit details), plus the
 > **History** tab (wear log) from Phase 6, verified end to end. Next: Phase 6
 > (outfit builder & favourites).
+> Updated: 2026-10-13 — **Phases 1–5 complete** plus the image editor, a
+> Profile/Preferences/Settings pass (profile hub with stats, style & season
+> preferences, favourites, validated ZIP backup & restore) and multi-palette
+> colour schemes. Next: Phase 6 (outfit builder + history content) and Phase 10
+> (QA).
 
 ## Phase board
 
@@ -266,18 +271,61 @@ Remaining
       the repository test — no UI change needed)
 
 ## Phase 7 — Preferences ⚪
+## Colour schemes 🟢 (post-Phase 8 enhancement)
 
-- [ ] Preferred/disliked colors, occasions, formality bias, patterns, season
-- [ ] Persist via settings repo; engine consumes live
-- [ ] Test: "dislike red" demotes red outfits on fixture wardrobe
+- [x] Palette-only theming: each scheme is one fixed look; the System/Light/Dark
+      control is gone
+- [x] Palettes: Warm (+ Warm Dark), Catppuccin (Latte/Frappé/Macchiato/Mocha),
+      Dracula (+ Alucard), Nord (+ Light), Gruvbox (Light/Dark), Rosé Pine
+      (+ Dawn), Solarized (Light/Dark), Tokyo Night (+ Day)
+- [x] `src/theme/palettes.ts` is the single source of truth; every palette fills
+      the same ten semantic tokens, so all screens restyle for free
+- [x] Theme picker (grid of palette previews) in Settings; the choice persists in
+      `app_settings` (`theme.palette`)
+- [x] Tests: palette integrity (all tokens, valid hex, unique ids) and the picker
 
-## Phase 8 — Backup & restore ⚪
+## Phase 6 — Builder, favorites & history 🟡
 
-- [ ] fflate spike (200-image zip, time/memory bounds)
-- [ ] Export: manifest + data.json + images → share sheet
-- [ ] Import: staging, caps, traversal guard, SHA-256 verify, zod rows,
-      merge / replace-all, single transaction, rollback on failure
-- [ ] Round-trip + hostile-archive tests green
+- [x] Favourites list (`/favourites`) — outfits where `is_favorite`, with piece
+      thumbnails, reachable from Profile
+- [ ] Builder: per-role selection, live validity + score preview, save custom
+- [ ] History content: grouped by date + filters; per-item wear counts
+- [ ] History snapshots render after source item deletion
+
+## Phase 7 — Preferences & personalization 🟢
+
+- [x] `/preferences`: preferred/disliked colours (mutually exclusive), common
+      occasions, preferred patterns, formality bias, hemisphere + season mode
+- [x] Persisted via the settings repo; the engine consumes it live
+- [x] Saving preferences invalidates recommendations so the ranking updates
+- [x] Tests: preferences screen, and "dislike red demotes the red outfit" on a
+      fixture wardrobe
+
+Notes
+- The screen mounts the form only once the stored values have loaded, so the
+  draft never fights the async query (and avoids setState-in-effect).
+
+## Phase 8 — Backup & restore 🟢
+
+- [x] Pure `src/backup/*` on fflate: manifest/format zod schemas, export,
+      import with size caps, path-traversal guard, SHA-256 verification and a
+      versioned-migrator scaffold
+- [x] Backup repository: `dump` / `restore(merge | replace)` / `wipe` over all
+      seven tables, every row re-validated at the boundary
+- [x] Export → share sheet; import → document picker, merge/replace choice,
+      automatic pre-replace safety export
+- [x] Restore writes full images, then regenerates thumbnails (backups ship
+      full images only) and rolls back written files on failure
+- [x] Settings screen: appearance, backup & restore, double-confirmed
+      "delete all data" (wipes rows + managed images, resets the theme)
+- [x] Tests: archive round-trip + all rejection paths, repository dump/restore/
+      wipe, thumbnail regeneration
+
+Notes
+- Backup files include full images only; thumbnails are rebuilt on import via
+  `ImageStore.regenerateThumbnail`.
+- fflate runs in-memory with hard caps (manifest ≤ 1 MB, data ≤ 50 MB, ≤ 5000
+  images, ≤ 20 MB each); a large-wardrobe timing spike remains a Phase 10 task.
 
 ## Phase 9 — On-device AI — 🔵 DEFERRED (post-MVP)
 

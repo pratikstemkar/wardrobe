@@ -29,6 +29,8 @@ export interface OutfitsRepository {
   replaceItems(id: string, items: OutfitItemRef[]): Promise<void>;
   /** How many saved outfits include this item (delete-impact warning). */
   countUsingItem(itemId: string): Promise<number>;
+  /** Total saved outfits, optionally only favourites (profile stats). */
+  count(filter?: { favoriteOnly?: boolean }): Promise<number>;
   /** Finds an outfit whose garment set matches exactly (used to de-duplicate). */
   findByItemIds(
     itemIds: readonly string[],
@@ -167,6 +169,13 @@ export function createOutfitsRepository(context: RepositoryContext): OutfitsRepo
       const row = await db.getFirstAsync<{ count: number }>(
         "SELECT COUNT(DISTINCT outfit_id) AS count FROM outfit_items WHERE item_id = ?",
         [itemId],
+      );
+      return Number(row?.count ?? 0);
+    },
+    count: async (filter) => {
+      const where = filter?.favoriteOnly ? " WHERE is_favorite = 1" : "";
+      const row = await db.getFirstAsync<{ count: number }>(
+        `SELECT COUNT(*) AS count FROM outfits${where}`,
       );
       return Number(row?.count ?? 0);
     },
