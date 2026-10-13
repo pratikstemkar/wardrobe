@@ -114,6 +114,7 @@ export function createHistoryRepository(context: RepositoryContext): HistoryRepo
     },
     clear: async () => {
       await db.runAsync("DELETE FROM outfit_history");
+    },
     count: async () => {
       const row = await db.getFirstAsync<{ count: number }>(
         "SELECT COUNT(*) AS count FROM outfit_history",
