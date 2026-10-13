@@ -35,13 +35,16 @@ const expoFileSystem: ImageFileSystem = {
   },
 };
 
-/** Resize + JPEG compression via expo-image-manipulator's context API. */
+/** Resize + compression via expo-image-manipulator's context API. */
 const expoImageProcessor: ImageProcessor = {
-  process: async (uri, { maxSize, quality }) => {
+  process: async (uri, { maxSize, quality, format }) => {
     const context = ImageManipulator.manipulate(uri);
     context.resize({ width: maxSize });
     const image = await context.renderAsync();
-    const result = await image.saveAsync({ compress: quality, format: SaveFormat.JPEG });
+    const result = await image.saveAsync({
+      compress: quality,
+      format: format === "png" ? SaveFormat.PNG : SaveFormat.JPEG,
+    });
     return result.uri;
   },
 };

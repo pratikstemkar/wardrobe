@@ -34,7 +34,9 @@ import {
   useUpdateItem,
 } from "@/data/hooks";
 import { imageSourceUri } from "@/files/image-uri";
-import { useImagePicker } from "@/features/add/use-image-picker";
+import type { ImageFormat } from "@/files/image-paths";
+import { useImagePicker, type PickedImage } from "@/features/add/use-image-picker";
+import { ImageEditor } from "@/features/image-editor/image-editor";
 import { ItemForm } from "@/features/item/item-form";
 import { toItemFormValues, toItemInput, type ItemFormValues } from "@/features/item/item-form-schema";
 import { useReplaceItemImage } from "@/features/item/use-save-item";
@@ -76,6 +78,7 @@ export default function ItemDetailsScreen() {
 
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [pendingPick, setPendingPick] = useState<PickedImage | null>(null);
 
   const item = itemQuery.data;
 
@@ -120,15 +123,29 @@ export default function ItemDetailsScreen() {
   const handleChangePhoto = async (source: "camera" | "library") => {
     const picked =
       source === "camera" ? await picker.pickFromCamera() : await picker.pickFromLibrary();
-    if (picked) {
-      await replace(item, picked);
-    }
+    if (picked) setPendingPick(picked);
+  };
+
+  const applyReplacement = async (uri: string, format: ImageFormat) => {
+    await replace(item, uri, format);
+    setPendingPick(null);
   };
 
   const handleDelete = async () => {
     await deleteItem.mutateAsync(item.id);
     router.back();
   };
+
+  if (pendingPick) {
+    return (
+      <ImageEditor
+        source={pendingPick}
+        onDiscard={() => setPendingPick(null)}
+        onSkip={() => void applyReplacement(pendingPick.uri, "jpg")}
+        onDone={(edited) => void applyReplacement(edited.uri, edited.format)}
+      />
+    );
+  }
 
   return (
     <Screen>

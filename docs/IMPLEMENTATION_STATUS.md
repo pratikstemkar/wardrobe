@@ -198,6 +198,49 @@ Notes / deviations
 - Individual-item wear penalties are gentle, so the same core pieces can recur
   across the three suggestions while the combinations differ.
 
+## Image editor — crop + manual background removal 🟢 (post-Phase 5 enhancement)
+
+Tasks
+- [x] Pure imaging core (`src/files/imaging`): mask + brush, magic-wand flood
+      select (tolerance), crop/content bounds, coordinate maths, PNG
+      normalisation, base64 — all RN-free and unit tested
+- [x] Expo adapter (`src/files/expo-image-editor.ts`): manipulator → fast-png
+      decode → RGBA edits → transparent PNG in cache
+- [x] PNG storage path: extension-aware `image-paths`, format-aware
+      `ImageProcessor`, stale-format cleanup on replace
+- [x] Editor UI (`src/features/image-editor`): crop handles, brush eraser,
+      wand, undo/redo, trim-to-content, checkerboard transparency preview
+- [x] Wired into `(tabs)/add` and `/item/[id]`; native picker crop disabled
+- [x] Docs: `docs/IMAGE_EDITOR.md`; ADR-006 + DATA_MODEL §5 updated for PNG
+
+Acceptance (verified)
+- [x] `npx jest` 290 tests green (37 suites); `tsc --noEmit` + `expo lint` clean
+- [x] Background-removed items round-trip as PNG with alpha; JPEG items unchanged
+- [x] Automatic (model-based) removal deferred behind a future dev-build flag
+
+Notes / deviations
+- The preview uses a checkerboard overlay PNG (`data:` URI) rather than
+  `react-native-svg`; gestures use RN responder props rather than a
+  `PanResponder` instance (keeps the React Compiler lint rules happy). The
+  **in-progress** brush stroke is drawn live with `react-native-svg`.
+- `fast-png` (pure JS) added for PNG decode/encode; `upng-js` is the fallback.
+- **Device fixes (2026-10-13):** Expo's runtime ships a UTF-8-only `TextDecoder`,
+  so `fast-png`'s `new TextDecoder('latin1')` crashed the editor — now wrapped by
+  `src/files/imaging/text-encoding.ts` before the lazy `fast-png` import. Added a
+  `Discard` action to the editor and the Add form.
+- **Performance pass (2026-10-13):** editing resolution dropped to 1080px; the
+  photo now lays out immediately while the pixel buffer loads in the background;
+  the checkerboard overlay is regenerated only on discrete changes (the live
+  stroke is SVG); the wand runs on a 384px copy with an inlined flood fill and a
+  working spinner; crop overlay coordinates fixed (was offset for portrait
+  images) and handles moved to an un-clipped layer; "Trim to content" now
+  reports its result.
+- **Interaction pass (2026-10-13):** wand defaults to "keep the tapped area"
+  (remove everything else) with a keep/remove toggle; erase breaks its stroke
+  when the finger leaves the image instead of painting the clamped edge; crop
+  gained an interactive **Zoom to crop** mode that fits the cropped region to the
+  viewport.
+
 ## Phase 6 — Builder, favorites & history ⚪
 
 - [ ] Builder: per-role selection, live validity + score preview, save custom

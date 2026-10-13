@@ -162,14 +162,20 @@ Storage layout (app-private `FileSystem.Paths.document`):
 ```
 <document>/images/items/<uuid>.jpg         # full (≤1600px, JPEG q0.8)
 <document>/images/items/<uuid>.thumb.jpg   # grid thumb (≤512px, JPEG q0.75)
+<document>/images/items/<uuid>.png         # full, when background removed (alpha)
+<document>/images/items/<uuid>.thumb.png   # thumb for a background-removed item
 ```
+
+Background removal (image editor, `docs/IMAGE_EDITOR.md`) produces transparency,
+which JPEG cannot store — those items use `.png` instead. The schema is
+unchanged: `image_path`/`thumbnail_path` store the filename including extension.
 
 | Operation | Sequence |
 |---|---|
-| **Import** | picker → manipulator resize to cache temp → DB `INSERT` in tx → move temp → final path + generate thumb → on tx failure delete temp |
-| **Replace image** | new temp → DB `UPDATE image_path` in tx → move new in → delete old file **after commit** |
+| **Import** | picker → editor (optional crop/background removal) → manipulator resize to cache temp → DB `INSERT` in tx → move temp → final path + generate thumb → on tx failure delete temp |
+| **Replace image** | new temp → DB `UPDATE image_path` in tx → move new in → delete old file **after commit** (including a stale opposite-format file when jpg ↔ png) |
 | **Delete item** | DB tx (`DELETE`; cascades `outfit_items`; history keeps snapshot) → commit → best-effort delete of both files (failures logged, not fatal) |
-| **Startup sweep** | after migrations, async: delete files matching `images/items/<uuid>*.jpg` not referenced in DB. Guarded by pattern so nothing else is ever touched |
+| **Startup sweep** | after migrations, async: delete files matching `images/items/<uuid>(.thumb)?.(jpg\|png)` not referenced in DB. Guarded by pattern so nothing else is ever touched |
 | **Path safety** | DB stores **relative paths only**; resolved at runtime (iOS container UUID changes across reinstalls/updates) |
 
 Consistency invariant: a DB row never references a file outside
@@ -184,7 +190,7 @@ Consistency invariant: a DB row never references a file outside
 wardrobe-backup-YYYYMMDD-HHmm.zip
 ├── manifest.json
 ├── data.json
-└── images/<uuid>.jpg (+ .thumb.jpg optional)
+└── images/<uuid>.jpg|png (+ .thumb.jpg|png optional)
 ```
 
 `manifest.json` (zod-validated):
@@ -216,7 +222,8 @@ backups survive schema evolution: import runs versioned **data migrators**
 3. Validate manifest with zod; reject `formatVersion > current` with a clear
    "backup is from a newer app version" error.
 4. **Path-traversal guard**: image entry names must match
-   `^images/[A-Za-z0-9-]+(\.thumb)?\.jpg$`; anything else aborts the import.
+   `^images/[A-Za-z0-9-]+(\.thumb)?\.(jpg|png)$`; anything else aborts the
+   import.
 5. Verify SHA-256 of every staged image against the manifest.
 6. Run data migrators (if `formatVersion < current`) → zod-validate every row.
 7. **Duplicate policy** (user chooses): `merge` (skip rows whose id exists;

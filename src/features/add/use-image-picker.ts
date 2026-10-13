@@ -1,30 +1,44 @@
 import * as ImagePicker from "expo-image-picker";
 import { useCallback, useState } from "react";
 
+/** A picked image plus its intrinsic size (needed by the editor). */
+export interface PickedImage {
+  uri: string;
+  width: number;
+  height: number;
+}
+
 /**
  * Thin wrapper around expo-image-picker that requests permission just-in-time
  * and reports failures as a message instead of throwing into the screen.
+ *
+ * Cropping happens in our own editor (see docs/IMAGE_EDITOR.md), so the native
+ * edit UI is disabled here.
  */
 export interface ImagePickerController {
   picking: boolean;
   error: string | null;
   clearError: () => void;
-  pickFromCamera: () => Promise<string | null>;
-  pickFromLibrary: () => Promise<string | null>;
+  pickFromCamera: () => Promise<PickedImage | null>;
+  pickFromLibrary: () => Promise<PickedImage | null>;
 }
 
 const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
   mediaTypes: ["images"],
-  allowsEditing: true,
+  allowsEditing: false,
   quality: 1,
 };
+
+function toPickedImage(asset: ImagePicker.ImagePickerAsset): PickedImage {
+  return { uri: asset.uri, width: asset.width, height: asset.height };
+}
 
 export function useImagePicker(): ImagePickerController {
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const run = useCallback(
-    async (task: () => Promise<string | null>): Promise<string | null> => {
+    async (task: () => Promise<PickedImage | null>): Promise<PickedImage | null> => {
       setError(null);
       setPicking(true);
       try {
@@ -48,7 +62,9 @@ export function useImagePicker(): ImagePickerController {
           return null;
         }
         const result = await ImagePicker.launchCameraAsync(PICKER_OPTIONS);
-        return result.canceled ? null : (result.assets[0]?.uri ?? null);
+        if (result.canceled) return null;
+        const asset = result.assets[0];
+        return asset ? toPickedImage(asset) : null;
       }),
     [run],
   );
@@ -62,7 +78,9 @@ export function useImagePicker(): ImagePickerController {
           return null;
         }
         const result = await ImagePicker.launchImageLibraryAsync(PICKER_OPTIONS);
-        return result.canceled ? null : (result.assets[0]?.uri ?? null);
+        if (result.canceled) return null;
+        const asset = result.assets[0];
+        return asset ? toPickedImage(asset) : null;
       }),
     [run],
   );

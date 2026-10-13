@@ -1,8 +1,11 @@
 import {
+  DEFAULT_IMAGE_FORMAT,
   IMAGES_DIR,
   imageRelativePath,
   isManagedImagePath,
+  removalCandidatesFor,
   thumbnailRelativePath,
+  type ImageFormat,
 } from "./image-paths";
 
 /**
@@ -24,8 +27,15 @@ export interface ImageFileSystem {
 }
 
 export interface ImageProcessor {
-  /** Downscales + compresses a source URI into a temp file, returning its URI. */
-  process(uri: string, options: { maxSize: number; quality: number }): Promise<string>;
+  /**
+   * Downscales + compresses a source URI into a temp file, returning its URI.
+   * `format` is `png` when the source has an alpha channel (background removed)
+   * so transparency is preserved; JPEG cannot store alpha.
+   */
+  process(
+    uri: string,
+    options: { maxSize: number; quality: number; format: ImageFormat },
+  ): Promise<string>;
 }
 
 export interface ImportedImages {
@@ -37,9 +47,9 @@ export interface ImageStore {
   /** Creates the images directory if needed. */
   init(): Promise<void>;
   /** Processes, stores and returns the relative paths for a new item image. */
-  importFrom(uri: string, id: string): Promise<ImportedImages>;
-  /** Replaces an existing item's image in place (same id ⇒ same paths). */
-  replace(id: string, uri: string): Promise<ImportedImages>;
+  importFrom(uri: string, id: string, format?: ImageFormat): Promise<ImportedImages>;
+  /** Replaces an existing item's image (may switch format, e.g. jpg → png). */
+  replace(id: string, uri: string, format?: ImageFormat): Promise<ImportedImages>;
   /** Best-effort deletion; only managed paths are ever touched. */
   removeImages(paths: readonly (string | null | undefined)[]): Promise<void>;
   /** Deletes managed files no longer referenced by the database. */
@@ -71,18 +81,24 @@ export function createImageStore(options: {
     }
   }
 
-  async function generate(id: string, uri: string): Promise<ImportedImages> {
+  async function generate(
+    id: string,
+    uri: string,
+    format: ImageFormat,
+  ): Promise<ImportedImages> {
     const fullUri = await processor.process(uri, {
       maxSize: FULL_MAX_SIZE,
       quality: FULL_QUALITY,
+      format,
     });
     const thumbUri = await processor.process(uri, {
       maxSize: THUMBNAIL_MAX_SIZE,
       quality: THUMBNAIL_QUALITY,
+      format,
     });
 
-    const imagePath = imageRelativePath(id);
-    const thumbnailPath = thumbnailRelativePath(id);
+    const imagePath = imageRelativePath(id, format);
+    const thumbnailPath = thumbnailRelativePath(id, format);
 
     try {
       await fs.move(fullUri, imagePath);
@@ -93,13 +109,22 @@ export function createImageStore(options: {
       throw error;
     }
 
+    // A replace can switch format (jpg ↔ png); drop the stale counterpart files
+    // so the id never owns two encodings at once. Best-effort — the startup
+    // orphan sweep is the backstop.
+    await removeImages(
+      removalCandidatesFor(id).filter(
+        (path) => path !== imagePath && path !== thumbnailPath,
+      ),
+    );
+
     return { imagePath, thumbnailPath };
   }
 
   return {
     init: () => fs.ensureDirectory(IMAGES_DIR),
-    importFrom: (uri, id) => generate(id, uri),
-    replace: (id, uri) => generate(id, uri),
+    importFrom: (uri, id, format = DEFAULT_IMAGE_FORMAT) => generate(id, uri, format),
+    replace: (id, uri, format = DEFAULT_IMAGE_FORMAT) => generate(id, uri, format),
     removeImages,
     sweepOrphans: async (referenced) => {
       const files = await fs.listFiles(IMAGES_DIR);
