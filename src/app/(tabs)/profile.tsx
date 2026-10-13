@@ -1,6 +1,7 @@
 import { View } from "react-native";
 import { Settings as SettingsIcon, SlidersHorizontal } from "lucide-react-native";
 
+import { appVersionLabel } from "@/lib/app-version";
 import { useTheme } from "@/theme";
 import { Card, ListItem, Screen, Text, ThemeSwitcher } from "@/ui";
 
@@ -49,6 +50,10 @@ export default function ProfileScreen() {
             tracking.
           </Text>
         </Card>
+
+        <Text variant="caption" className="text-center">
+          Wardrobe {appVersionLabel()}
+        </Text>
       </View>
     </Screen>
   );

@@ -11,6 +11,8 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.pratikstemkar.wardrobe",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#121110",
         "foregroundImage": "./assets/android-icon-foreground.png",

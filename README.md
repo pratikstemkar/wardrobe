@@ -97,6 +97,14 @@ request (and pushes to `main`): installs with a frozen lockfile, then lints,
 typechecks and tests on Bun. Checks run in a plain Node environment — no
 device, no emulator and no network.
 
+### Releases
+
+[`.github/workflows/release-android.yml`](.github/workflows/release-android.yml)
+builds a signed Android APK and publishes it as a GitHub Release whenever a
+`vX.Y.Z` tag is pushed (or on a manual workflow run). The version is stamped into
+the build and shown in the Profile tab. See
+[`docs/RELEASING.md`](docs/RELEASING.md).
+
 ## Project structure
 
 Routes live in `src/app/`; all other code lives outside it.
