@@ -94,8 +94,9 @@ Omit `-f version=` to use the current `app.json` version.
 
 - Read the failing step: `gh run view --log-failed`.
 - Common causes and fixes:
-  - **Missing SDK/NDK platform** → add it to the `Setup Android SDK` step or a
-    `sdkmanager` install step.
+  - **Missing SDK/NDK platform** → add a `sdkmanager` install step (the runner
+    already ships a licensed SDK; do **not** use `android-actions/setup-android`,
+    which fails trying to install the removed `tools` package).
   - **Java version** → the workflow pins Temurin 17; keep it in sync with the RN
     requirement.
   - **Signing** → the APK is debug-signed (installable, not Play-ready); see
