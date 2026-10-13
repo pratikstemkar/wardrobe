@@ -1,4 +1,5 @@
 import {
+  assertSafeImageId,
   DEFAULT_IMAGE_FORMAT,
   IMAGES_DIR,
   imageRelativePath,
@@ -24,6 +25,8 @@ export interface ImageFileSystem {
   remove(relativePath: string): Promise<void>;
   /** File names (not paths) inside a directory; empty when it is missing. */
   listFiles(relativeDir: string): Promise<string[]>;
+  /** Absolute/`file://` URI for a stored relative path (feeds the processor). */
+  toUri(relativePath: string): string;
 }
 
 export interface ImageProcessor {
@@ -54,6 +57,11 @@ export interface ImageStore {
   removeImages(paths: readonly (string | null | undefined)[]): Promise<void>;
   /** Deletes managed files no longer referenced by the database. */
   sweepOrphans(referenced: readonly string[]): Promise<string[]>;
+  /**
+   * Regenerates a thumbnail from an already-stored full image and returns its
+   * relative path. Used when restoring a backup that ships full images only.
+   */
+  regenerateThumbnail(imagePath: string, format?: ImageFormat): Promise<string>;
 }
 
 export const FULL_MAX_SIZE = 1600;
@@ -126,6 +134,20 @@ export function createImageStore(options: {
     importFrom: (uri, id, format = DEFAULT_IMAGE_FORMAT) => generate(id, uri, format),
     replace: (id, uri, format = DEFAULT_IMAGE_FORMAT) => generate(id, uri, format),
     removeImages,
+    regenerateThumbnail: async (imagePath, format = DEFAULT_IMAGE_FORMAT) => {
+      const fileName = imagePath.slice(imagePath.lastIndexOf("/") + 1);
+      const id = fileName.replace(/\.(jpg|png)$/, "");
+      assertSafeImageId(id);
+
+      const thumbUri = await processor.process(fs.toUri(imagePath), {
+        maxSize: THUMBNAIL_MAX_SIZE,
+        quality: THUMBNAIL_QUALITY,
+        format,
+      });
+      const thumbnailPath = thumbnailRelativePath(id, format);
+      await fs.move(thumbUri, thumbnailPath);
+      return thumbnailPath;
+    },
     sweepOrphans: async (referenced) => {
       const files = await fs.listFiles(IMAGES_DIR);
       const referencedSet = new Set(referenced);

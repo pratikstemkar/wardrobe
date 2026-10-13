@@ -45,6 +45,10 @@ class FakeFileSystem implements ImageFileSystem {
       .filter((key) => key.startsWith(prefix))
       .map((key) => key.slice(prefix.length));
   }
+
+  toUri(relativePath: string): string {
+    return relativePath;
+  }
 }
 
 function createFakeProcessor(fs: FakeFileSystem) {
@@ -198,5 +202,19 @@ describe("image store", () => {
     await store.init();
 
     expect(fs.directories.has(IMAGES_DIR)).toBe(true);
+  });
+
+  it("regenerates a thumbnail from a stored full image", async () => {
+    const fs = new FakeFileSystem();
+    const { processor, calls } = createFakeProcessor(fs);
+    const store = createImageStore({ fs, processor });
+
+    fs.files.set("images/items/abc.jpg", "full-bytes");
+
+    const thumb = await store.regenerateThumbnail("images/items/abc.jpg");
+
+    expect(thumb).toBe("images/items/abc.thumb.jpg");
+    expect(calls).toEqual([THUMBNAIL_MAX_SIZE]);
+    expect(fs.files.get("images/items/abc.thumb.jpg")).toBe(`processed:${THUMBNAIL_MAX_SIZE}`);
   });
 });
