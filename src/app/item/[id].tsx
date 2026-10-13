@@ -84,7 +84,7 @@ export default function ItemDetailsScreen() {
 
   if (itemQuery.isLoading) {
     return (
-      <Screen>
+      <Screen bottomSpace="safe-area">
         <View className="gap-4 pt-4">
           <Skeleton className="aspect-square w-full rounded-lg" />
           <Skeleton className="h-6 w-1/2" />
@@ -96,7 +96,7 @@ export default function ItemDetailsScreen() {
 
   if (!item) {
     return (
-      <Screen>
+      <Screen bottomSpace="safe-area">
         <EmptyState
           title="Item not found"
           description="It may have been deleted."
@@ -148,7 +148,7 @@ export default function ItemDetailsScreen() {
   }
 
   return (
-    <Screen>
+    <Screen bottomSpace="safe-area">
       <View className="gap-5 pt-2">
         <View className="flex-row items-center justify-between">
           <Pressable

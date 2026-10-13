@@ -11,7 +11,7 @@ import { useRecommendations } from "@/features/today/use-recommendations";
 import { useTodayActions } from "@/features/today/use-today-actions";
 import { todayLocal } from "@/lib/dates";
 import { useTheme } from "@/theme";
-import { Button, EmptyState, OptionChips, Screen, Skeleton, Text } from "@/ui";
+import { Button, EmptyState, OptionChips, Screen, ScreenHeader, Skeleton, Text } from "@/ui";
 
 export default function TodayScreen() {
   const router = useRouter();
@@ -61,11 +61,7 @@ export default function TodayScreen() {
   return (
     <Screen>
       <View className="gap-5 pt-4">
-        <View className="gap-1">
-          <Text variant="caption">TODAY</Text>
-          <Text variant="display">Your looks</Text>
-          <Text className="text-muted-foreground">{dateLabel}</Text>
-        </View>
+        <ScreenHeader caption="TODAY" title="Your looks" description={dateLabel} />
 
         <View className="gap-2">
           <Text variant="label">Occasion</Text>

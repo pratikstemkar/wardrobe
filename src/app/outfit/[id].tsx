@@ -105,7 +105,7 @@ export default function OutfitDetailsScreen() {
 
   if (outfitQuery.isLoading) {
     return (
-      <Screen>
+      <Screen bottomSpace="safe-area">
         <View className="gap-4 pt-4">
           <Skeleton className="h-8 w-1/2" />
           <Skeleton className="h-24 w-full rounded-lg" />
@@ -117,7 +117,7 @@ export default function OutfitDetailsScreen() {
 
   if (!outfit) {
     return (
-      <Screen>
+      <Screen bottomSpace="safe-area">
         <EmptyState
           title="Outfit not found"
           description="It may have been deleted."
@@ -168,7 +168,7 @@ export default function OutfitDetailsScreen() {
   const explanation = live?.explanation ?? outfit.explanation?.factors ?? [];
 
   return (
-    <Screen>
+    <Screen bottomSpace="safe-area">
       <View className="gap-5 pt-2">
         <View className="flex-row items-center justify-between">
           <Pressable

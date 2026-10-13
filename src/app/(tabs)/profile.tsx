@@ -3,7 +3,7 @@ import { Settings as SettingsIcon, SlidersHorizontal } from "lucide-react-native
 
 import { appVersionLabel } from "@/lib/app-version";
 import { useTheme } from "@/theme";
-import { Card, ListItem, Screen, Text, ThemeSwitcher } from "@/ui";
+import { Card, ListItem, Screen, ScreenHeader, Text, ThemeSwitcher } from "@/ui";
 
 export default function ProfileScreen() {
   const { colors } = useTheme();
@@ -11,10 +11,7 @@ export default function ProfileScreen() {
   return (
     <Screen>
       <View className="gap-5 pt-4">
-        <View className="gap-1">
-          <Text variant="caption">PROFILE</Text>
-          <Text variant="display">Preferences</Text>
-        </View>
+        <ScreenHeader caption="PROFILE" title="Preferences" />
 
         <View className="gap-3">
           <Text variant="label" className="text-muted-foreground">
