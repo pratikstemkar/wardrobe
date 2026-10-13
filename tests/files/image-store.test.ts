@@ -105,6 +105,36 @@ describe("image store", () => {
     expect(fs.files.get("images/items/abc.jpg")).toBe(`processed:${FULL_MAX_SIZE}`);
   });
 
+  it("stores transparent images as png", async () => {
+    const fs = new FakeFileSystem();
+    const { processor } = createFakeProcessor(fs);
+    const store = createImageStore({ fs, processor });
+
+    const result = await store.importFrom("file:///tmp/cutout.png", "abc", "png");
+
+    expect(result).toEqual({
+      imagePath: "images/items/abc.png",
+      thumbnailPath: "images/items/abc.thumb.png",
+    });
+    expect(await fs.exists("images/items/abc.png")).toBe(true);
+    expect(await fs.exists("images/items/abc.thumb.png")).toBe(true);
+  });
+
+  it("drops the stale jpg files when replacing with png", async () => {
+    const fs = new FakeFileSystem();
+    const { processor } = createFakeProcessor(fs);
+    const store = createImageStore({ fs, processor });
+
+    await store.importFrom("file:///tmp/one.jpg", "abc");
+    expect(await fs.exists("images/items/abc.jpg")).toBe(true);
+
+    await store.replace("abc", "file:///tmp/cutout.png", "png");
+
+    expect(await fs.exists("images/items/abc.jpg")).toBe(false);
+    expect(await fs.exists("images/items/abc.thumb.jpg")).toBe(false);
+    expect(await fs.exists("images/items/abc.png")).toBe(true);
+  });
+
   it("removes only managed paths", async () => {
     const fs = new FakeFileSystem();
     const { processor } = createFakeProcessor(fs);

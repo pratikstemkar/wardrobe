@@ -4,6 +4,7 @@ import {
   imageFileName,
   imageRelativePath,
   isManagedImagePath,
+  removalCandidatesFor,
   thumbnailFileName,
   thumbnailRelativePath,
 } from "@/files/image-paths";
@@ -32,19 +33,31 @@ describe("image paths", () => {
   it("recognises only files this app creates", () => {
     expect(isManagedImagePath("images/items/abc.jpg")).toBe(true);
     expect(isManagedImagePath("images/items/abc.thumb.jpg")).toBe(true);
+    expect(isManagedImagePath("images/items/abc.png")).toBe(true);
+    expect(isManagedImagePath("images/items/abc.thumb.png")).toBe(true);
 
-    expect(isManagedImagePath("images/items/abc.png")).toBe(false);
     expect(isManagedImagePath("images/other/abc.jpg")).toBe(false);
     expect(isManagedImagePath("images/items/../secret.jpg")).toBe(false);
     expect(isManagedImagePath("/etc/passwd")).toBe(false);
     expect(isManagedImagePath("images/items/abc.jpg.exe")).toBe(false);
   });
 
+  it("builds png paths for transparent images", () => {
+    expect(imageRelativePath("abc123", "png")).toBe("images/items/abc123.png");
+    expect(thumbnailRelativePath("abc123", "png")).toBe("images/items/abc123.thumb.png");
+    expect(removalCandidatesFor("abc123")).toEqual([
+      "images/items/abc123.jpg",
+      "images/items/abc123.thumb.jpg",
+      "images/items/abc123.png",
+      "images/items/abc123.thumb.png",
+    ]);
+  });
+
   it("rejects unsafe relative paths", () => {
     expect(() => assertSafeRelativePath("/absolute/path.jpg")).toThrow();
     expect(() => assertSafeRelativePath("images/items/../../etc/passwd")).toThrow();
     expect(() => assertSafeRelativePath("images\\items\\a.jpg")).toThrow();
-    expect(() => assertSafeRelativePath("images/items/a.png")).toThrow();
+    expect(() => assertSafeRelativePath("images/items/a.png")).not.toThrow();
     expect(() => assertSafeRelativePath("images/items/a.jpg")).not.toThrow();
   });
 });

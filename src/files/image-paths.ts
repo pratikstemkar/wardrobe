@@ -9,14 +9,20 @@
  */
 
 export const IMAGES_DIR = "images/items";
-export const FULL_IMAGE_SUFFIX = ".jpg";
-export const THUMBNAIL_SUFFIX = ".thumb.jpg";
+
+/**
+ * On-disk image encoding. JPEG for ordinary photos; PNG when the image has an
+ * alpha channel (background removed) — JPEG cannot store transparency.
+ */
+export type ImageFormat = "jpg" | "png";
+
+export const DEFAULT_IMAGE_FORMAT: ImageFormat = "jpg";
 
 /** Ids are our own, but validate anyway: they become file names. */
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 const MANAGED_IMAGE = new RegExp(
-  `^${IMAGES_DIR}/[A-Za-z0-9_-]{1,64}(\\.thumb)?\\.jpg$`,
+  `^${IMAGES_DIR}/[A-Za-z0-9_-]{1,64}(\\.thumb)?\\.(jpg|png)$`,
 );
 
 export function assertSafeImageId(id: string): void {
@@ -25,22 +31,44 @@ export function assertSafeImageId(id: string): void {
   }
 }
 
-export function imageFileName(id: string): string {
+export function imageFileName(
+  id: string,
+  format: ImageFormat = DEFAULT_IMAGE_FORMAT,
+): string {
   assertSafeImageId(id);
-  return `${id}${FULL_IMAGE_SUFFIX}`;
+  return `${id}.${format}`;
 }
 
-export function thumbnailFileName(id: string): string {
+export function thumbnailFileName(
+  id: string,
+  format: ImageFormat = DEFAULT_IMAGE_FORMAT,
+): string {
   assertSafeImageId(id);
-  return `${id}${THUMBNAIL_SUFFIX}`;
+  return `${id}.thumb.${format}`;
 }
 
-export function imageRelativePath(id: string): string {
-  return `${IMAGES_DIR}/${imageFileName(id)}`;
+export function imageRelativePath(
+  id: string,
+  format: ImageFormat = DEFAULT_IMAGE_FORMAT,
+): string {
+  return `${IMAGES_DIR}/${imageFileName(id, format)}`;
 }
 
-export function thumbnailRelativePath(id: string): string {
-  return `${IMAGES_DIR}/${thumbnailFileName(id)}`;
+export function thumbnailRelativePath(
+  id: string,
+  format: ImageFormat = DEFAULT_IMAGE_FORMAT,
+): string {
+  return `${IMAGES_DIR}/${thumbnailFileName(id, format)}`;
+}
+
+/** Both formats that may exist for an id, used when replacing across formats. */
+export function removalCandidatesFor(id: string): string[] {
+  return [
+    imageRelativePath(id, "jpg"),
+    thumbnailRelativePath(id, "jpg"),
+    imageRelativePath(id, "png"),
+    thumbnailRelativePath(id, "png"),
+  ];
 }
 
 /**

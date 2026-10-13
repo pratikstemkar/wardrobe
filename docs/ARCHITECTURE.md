@@ -127,7 +127,12 @@ lockfile owner (`bun.lock`); npm/yarn lockfiles are not used.
   across updates). Import = resize ≤1600px JPEG q0.8 → temp → DB tx → move to
   final → cleanup. Delete = DB tx first, file deletion after commit (best
   effort), plus a guarded startup orphan-sweep (only deletes files matching our
-  `images/items/<uuid>.jpg` pattern not referenced in DB).
+  `images/items/<uuid>(.thumb)?.jpg` pattern not referenced in DB).
+- **Update (image editor)**: background-removed images are stored as
+  `images/items/<uuid>.png` (+ `.thumb.png`) because JPEG cannot carry alpha. The
+  managed-path pattern accepts both `.jpg` and `.png`, the schema is unchanged
+  (`image_path` holds the filename, extension included), and replacing an item
+  across formats deletes the stale counterpart. See `docs/IMAGE_EDITOR.md`.
 - **Status**: Accepted.
 
 ### ADR-007 — Recommendation engine is a pure TypeScript module
@@ -264,6 +269,7 @@ wardrobe/                             # Expo Router reads routes from src/app
 │   │   └── use-app-database.ts       # startup bootstrap (open + migrate)
 │   ├── files/                        # image-paths, image-store (adapter seam),
 │   │                                 #   expo-image-store, image-uri, sweep.ts
+│   │                                 #   imaging/ (pure raster+mask), expo-image-editor
 │   ├── backup/                       # export.ts, import.ts, manifest.ts, zip.ts
 │   ├── features/                     # wardrobe/ add/ item/ outfit/ today/ engine
 │   │                                 #   (builder/ history/ preferences: Ph. 6-7)
