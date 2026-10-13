@@ -1,10 +1,11 @@
 # Wardrobe AI — Implementation Status
 
 > Tracker. Legend: ⚪ not started · 🟡 in progress/review · 🟢 done · 🔴 blocked · 🔵 deferred
-> Updated: 2026-10-13 — **Phases 1–5 complete** plus the image editor, and a
-> Profile/Preferences/Settings pass: profile hub with stats, the style &
-> season preferences screen, a favourites list, and validated ZIP backup &
-> restore. Next: Phase 6 (outfit builder + history content) and Phase 10 (QA).
+> Updated: 2026-10-13 — **Phases 1–5 complete** plus the image editor, a
+> Profile/Preferences/Settings pass (profile hub with stats, style & season
+> preferences, favourites, validated ZIP backup & restore) and multi-palette
+> colour schemes. Next: Phase 6 (outfit builder + history content) and Phase 10
+> (QA).
 
 ## Phase board
 
@@ -240,6 +241,19 @@ Notes / deviations
   when the finger leaves the image instead of painting the clamped edge; crop
   gained an interactive **Zoom to crop** mode that fits the cropped region to the
   viewport.
+
+## Colour schemes 🟢 (post-Phase 8 enhancement)
+
+- [x] Palette-only theming: each scheme is one fixed look; the System/Light/Dark
+      control is gone
+- [x] Palettes: Warm (+ Warm Dark), Catppuccin (Latte/Frappé/Macchiato/Mocha),
+      Dracula (+ Alucard), Nord (+ Light), Gruvbox (Light/Dark), Rosé Pine
+      (+ Dawn), Solarized (Light/Dark), Tokyo Night (+ Day)
+- [x] `src/theme/palettes.ts` is the single source of truth; every palette fills
+      the same ten semantic tokens, so all screens restyle for free
+- [x] Theme picker (grid of palette previews) in Settings; the choice persists in
+      `app_settings` (`theme.palette`)
+- [x] Tests: palette integrity (all tokens, valid hex, unique ids) and the picker
 
 ## Phase 6 — Builder, favorites & history 🟡
 

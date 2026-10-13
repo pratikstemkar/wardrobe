@@ -19,4 +19,4 @@ export * from "./skeleton";
 export * from "./stat";
 export * from "./tab-bar-visibility";
 export * from "./text";
-export * from "./theme-switcher";
+export * from "./theme-picker";

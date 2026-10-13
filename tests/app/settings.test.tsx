@@ -19,8 +19,8 @@ jest.mock("react-native-safe-area-context", () =>
 
 jest.mock("@/theme", () => ({
   useTheme: () => ({
-    mode: "system",
-    scheme: "light",
+    paletteId: "warm",
+    appearance: "light",
     colors: {
       background: "#FAF7F2",
       foreground: "#1C1917",
@@ -34,7 +34,7 @@ jest.mock("@/theme", () => ({
       success: "#4E7A3D",
     },
     vars: {},
-    setMode: jest.fn(),
+    setPaletteId: jest.fn(),
   }),
 }));
 
@@ -60,10 +60,17 @@ describe("SettingsScreen", () => {
   it("renders the sections", async () => {
     const { getByText } = await render(<SettingsScreen />);
 
-    expect(getByText("Appearance")).toBeTruthy();
+    expect(getByText("Theme")).toBeTruthy();
     expect(getByText("Backup & restore")).toBeTruthy();
     expect(getByText("Delete all data")).toBeTruthy();
     expect(getByText("Last export: Never")).toBeTruthy();
+  });
+
+  it("offers the colour schemes", async () => {
+    const { getByLabelText } = await render(<SettingsScreen />);
+
+    expect(getByLabelText("Mocha")).toBeTruthy();
+    expect(getByLabelText("Nord")).toBeTruthy();
   });
 
   it("exports a backup", async () => {

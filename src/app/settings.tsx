@@ -15,7 +15,7 @@ import {
   Screen,
   Sheet,
   Text,
-  ThemeSwitcher,
+  ThemePicker,
 } from "@/ui";
 
 import { useBackupExport, useBackupMeta, useRestoreBackup } from "@/features/settings/use-backup";
@@ -91,9 +91,12 @@ export default function SettingsScreen() {
 
         <View className="gap-3">
           <Text variant="label" className="text-muted-foreground">
-            Appearance
+            Theme
           </Text>
-          <ThemeSwitcher />
+          <Text className="text-muted-foreground">
+            Pick a colour scheme for the whole app.
+          </Text>
+          <ThemePicker />
         </View>
 
         <View className="gap-3">

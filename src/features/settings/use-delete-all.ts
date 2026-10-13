@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRepositories } from "@/data/provider";
 import { imageStore } from "@/files/expo-image-store";
 import { useTheme } from "@/theme";
+import { DEFAULT_PALETTE_ID } from "@/theme/palettes";
 
 /**
  * Deletes every row and every stored image, then resets in-memory state. The
@@ -11,14 +12,14 @@ import { useTheme } from "@/theme";
 export function useDeleteAllData() {
   const repositories = useRepositories();
   const queryClient = useQueryClient();
-  const { setMode } = useTheme();
+  const { setPaletteId } = useTheme();
 
   return useMutation({
     mutationFn: async () => {
       await repositories.backup.wipe();
       // An empty referenced set removes every managed image file.
       await imageStore.sweepOrphans([]);
-      setMode("system");
+      setPaletteId(DEFAULT_PALETTE_ID);
       queryClient.clear();
     },
   });

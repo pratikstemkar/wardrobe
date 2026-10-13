@@ -1,24 +1,21 @@
-import type { ThemeMode } from "./resolve-scheme";
+import type { PaletteId } from "./palettes";
 
 /**
- * Temporary in-memory theme persistence (PLAN.md Phase 1).
- *
- * Phase 2 replaces this implementation with the SQLite settings repository
- * (`app_settings` key `theme.mode`) so the choice survives restarts. The
- * interface is already async to make that swap a drop-in change.
+ * In-memory fallback for theme persistence (used before the database is open
+ * and in tests). The app swaps in the SQLite-backed storage at startup.
  */
 export interface ThemeStorage {
-  get(): Promise<ThemeMode | null>;
-  set(mode: ThemeMode): Promise<void>;
+  get(): Promise<PaletteId | null>;
+  set(paletteId: PaletteId): Promise<void>;
 }
 
-let inMemoryMode: ThemeMode | null = null;
+let inMemoryPalette: PaletteId | null = null;
 
 export const themeStorage: ThemeStorage = {
   async get() {
-    return inMemoryMode;
+    return inMemoryPalette;
   },
-  async set(mode) {
-    inMemoryMode = mode;
+  async set(paletteId) {
+    inMemoryPalette = paletteId;
   },
 };

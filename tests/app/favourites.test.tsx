@@ -12,8 +12,8 @@ jest.mock("react-native-safe-area-context", () =>
 
 jest.mock("@/theme", () => ({
   useTheme: () => ({
-    mode: "system",
-    scheme: "light",
+    paletteId: "warm",
+    appearance: "light",
     colors: {
       background: "#FAF7F2",
       foreground: "#1C1917",
@@ -27,7 +27,7 @@ jest.mock("@/theme", () => ({
       success: "#4E7A3D",
     },
     vars: {},
-    setMode: jest.fn(),
+    setPaletteId: jest.fn(),
   }),
 }));
 
