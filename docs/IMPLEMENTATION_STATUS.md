@@ -214,7 +214,7 @@ Tasks
 - [x] Docs: `docs/IMAGE_EDITOR.md`; ADR-006 + DATA_MODEL §5 updated for PNG
 
 Acceptance (verified)
-- [x] `npx jest` 287 tests green (37 suites); `tsc --noEmit` + `expo lint` clean
+- [x] `npx jest` 290 tests green (37 suites); `tsc --noEmit` + `expo lint` clean
 - [x] Background-removed items round-trip as PNG with alpha; JPEG items unchanged
 - [x] Automatic (model-based) removal deferred behind a future dev-build flag
 
@@ -235,6 +235,11 @@ Notes / deviations
   working spinner; crop overlay coordinates fixed (was offset for portrait
   images) and handles moved to an un-clipped layer; "Trim to content" now
   reports its result.
+- **Interaction pass (2026-10-13):** wand defaults to "keep the tapped area"
+  (remove everything else) with a keep/remove toggle; erase breaks its stroke
+  when the finger leaves the image instead of painting the clamped edge; crop
+  gained an interactive **Zoom to crop** mode that fits the cropped region to the
+  viewport.
 
 ## Phase 6 — Builder, favorites & history ⚪
 

@@ -1,5 +1,6 @@
 import {
   containRect,
+  cropZoomLayout,
   imageRectToView,
   mapTouchToImage,
   resizeCropRect,
@@ -34,6 +35,25 @@ describe("coordinates", () => {
 
   it("degrades gracefully for empty inputs", () => {
     expect(containRect(0, 0, 100, 100)).toEqual({ x: 0, y: 0, width: 0, height: 0, scale: 1 });
+  });
+
+  it("zooms so the crop rectangle fills the container, centred", () => {
+    const zoom = cropZoomLayout({ x: 25, y: 25, width: 50, height: 50 }, 100, 100, 100, 100);
+    // 50px crop scaled x2 to fill 100px, centred → image offset -50.
+    expect(zoom).toEqual({ x: -50, y: -50, width: 200, height: 200, scale: 2 });
+
+    // A full-size crop is identical to a plain contain fit.
+    expect(cropZoomLayout({ x: 0, y: 0, width: 100, height: 100 }, 100, 100, 100, 100)).toEqual({
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      scale: 1,
+    });
+  });
+
+  it("returns null for an empty crop", () => {
+    expect(cropZoomLayout({ x: 0, y: 0, width: 0, height: 0 }, 100, 100, 100, 100)).toBeNull();
   });
 
   it("translates a crop rectangle without leaving the image", () => {

@@ -16,6 +16,7 @@ import {
   downscale,
   floodSelect,
   hasTransparentPixel,
+  maskExceptSelection,
   mergeSelection,
   setMaskValues,
   stampBrush,
@@ -29,6 +30,7 @@ import {
 } from "@/files/imaging";
 
 export type EditorTool = "crop" | "brush" | "wand";
+export type WandMode = "keep" | "remove";
 
 export interface ImageEditorSource {
   uri: string;
@@ -44,9 +46,13 @@ export interface EditedImage {
   height: number;
 }
 
-/** The in-progress brush drag, rendered live as an SVG overlay. */
+/**
+ * The in-progress brush drag, rendered live as SVG. `segments` lets a stroke be
+ * broken when the finger leaves the image, so re-entering elsewhere doesn't
+ * paint a straight line across it.
+ */
 export interface LiveStroke {
-  points: Point[];
+  segments: Point[][];
   radius: number;
 }
 
@@ -86,6 +92,7 @@ export function useImageEditor(source: ImageEditorSource) {
   const [crop, setCrop] = useState<CropRect>({ x: 0, y: 0, width: 0, height: 0 });
 
   const [tool, setTool] = useState<EditorTool>("brush");
+  const [wandMode, setWandMode] = useState<WandMode>("keep");
   const [brushSize, setBrushSizeState] = useState(32);
   const [tolerance, setToleranceState] = useState(40);
 
@@ -97,7 +104,9 @@ export function useImageEditor(source: ImageEditorSource) {
   const maskRef = useRef<MaskImage | null>(null);
   const historyRef = useRef<RemovalOperation[]>([]);
   const indexRef = useRef(0);
-  const strokeRef = useRef<{ last: Point; changed: number[]; radius: number } | null>(null);
+  const strokeRef = useRef<{ last: Point | null; changed: number[]; radius: number } | null>(
+    null,
+  );
 
   const canUndo = historyState.index > 0;
   const canRedo = historyState.index < historyState.length;
@@ -170,21 +179,55 @@ export function useImageEditor(source: ImageEditorSource) {
         changed.push(index),
       );
       strokeRef.current = { last: point, changed, radius: brushSize };
-      setLiveStroke({ points: [point], radius: brushSize });
+      setLiveStroke({ segments: [[point]], radius: brushSize });
     },
     [brushSize],
   );
 
-  const extendStroke = useCallback((point: Point) => {
+  /**
+   * Extends the live brush drag. A `null` point means the finger left the
+   * image: the segment is broken so re-entering elsewhere does not draw a line
+   * across the photo.
+   */
+  const extendStroke = useCallback((point: Point | null) => {
     const mask = maskRef.current;
     const stroke = strokeRef.current;
     if (!mask || !stroke) return;
+
+    if (!point) {
+      if (stroke.last) {
+        stroke.last = null;
+        setLiveStroke((current) =>
+          current ? { ...current, segments: [...current.segments, []] } : current,
+        );
+      }
+      return;
+    }
+
+    if (!stroke.last) {
+      stampBrush(mask, { points: [point], radius: stroke.radius }).forEach((index) =>
+        stroke.changed.push(index),
+      );
+      stroke.last = point;
+      setLiveStroke((current) => {
+        if (!current) return current;
+        const segments = current.segments.slice();
+        segments[segments.length - 1] = [point];
+        return { ...current, segments };
+      });
+      return;
+    }
+
     const strokePath: BrushStroke = { points: [stroke.last, point], radius: stroke.radius };
     stampBrush(mask, strokePath).forEach((index) => stroke.changed.push(index));
     stroke.last = point;
-    setLiveStroke((current) =>
-      current ? { ...current, points: [...current.points, point] } : current,
-    );
+    setLiveStroke((current) => {
+      if (!current) return current;
+      const segments = current.segments.slice();
+      const last = segments[segments.length - 1] ?? [];
+      segments[segments.length - 1] = [...last, point];
+      return { ...current, segments };
+    });
   }, []);
 
   const endStroke = useCallback(() => {
@@ -200,6 +243,7 @@ export function useImageEditor(source: ImageEditorSource) {
       const base = baseSmallRef.current;
       const mask = maskRef.current;
       if (!base || !mask) return;
+      const mode = wandMode;
       // Yield once so the spinner paints before the (synchronous) flood fill.
       setBusy(true);
       setTimeout(() => {
@@ -214,18 +258,28 @@ export function useImageEditor(source: ImageEditorSource) {
             mask.width,
             mask.height,
           );
-          const changed = mergeSelection(mask, full);
+          const changed =
+            mode === "keep"
+              ? maskExceptSelection(mask, full)
+              : mergeSelection(mask, full);
           if (changed.length === 0) {
-            setNotice("Nothing left to remove there — try a lower tolerance.");
+            setNotice(
+              mode === "keep"
+                ? "That tap didn't select a distinct area — try a lower tolerance."
+                : "Nothing left to remove there — try a lower tolerance.",
+            );
           } else {
             commit({ kind: "wand", indices: changed });
+            if (mode === "keep") {
+              setNotice("Kept the tapped area; everything else was removed.");
+            }
           }
         } finally {
           setBusy(false);
         }
       }, 0);
     },
-    [tolerance, commit],
+    [tolerance, wandMode, commit],
   );
 
   const undo = useCallback(() => {
@@ -338,6 +392,8 @@ export function useImageEditor(source: ImageEditorSource) {
     setCrop,
     tool,
     setTool,
+    wandMode,
+    setWandMode,
     brushSize,
     setBrushSize,
     tolerance,

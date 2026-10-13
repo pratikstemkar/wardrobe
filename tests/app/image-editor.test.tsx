@@ -66,6 +66,8 @@ describe("ImageEditor", () => {
 
     await fireEvent.press(screen.getByText("Wand"));
     expect(screen.getByText("Tolerance")).toBeTruthy();
+    // Wand defaults to "keep the tapped area".
+    expect(screen.getByText("Keep tapped")).toBeTruthy();
 
     await fireEvent.press(screen.getByText("Crop"));
     expect(screen.getByText("Trim to content")).toBeTruthy();

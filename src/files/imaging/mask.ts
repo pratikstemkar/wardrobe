@@ -185,6 +185,24 @@ export function mergeSelection(mask: MaskImage, selection: Uint8Array): Uint32Ar
   return Uint32Array.from(changed);
 }
 
+/**
+ * "Keep" wand: removes everything *except* the selection (cut out the subject).
+ * Returns newly-removed pixel offsets.
+ */
+export function maskExceptSelection(mask: MaskImage, selection: Uint8Array): Uint32Array {
+  if (selection.length !== mask.data.length) {
+    throw new Error("maskExceptSelection: selection and mask dimensions differ");
+  }
+  const changed: number[] = [];
+  for (let i = 0; i < selection.length; i += 1) {
+    if (selection[i] === 0 && mask.data[i] === 0) {
+      mask.data[i] = 255;
+      changed.push(i);
+    }
+  }
+  return Uint32Array.from(changed);
+}
+
 /** Sets mask pixels at the given offsets (undo → 0, redo → 255). */
 export function setMaskValues(
   mask: MaskImage,

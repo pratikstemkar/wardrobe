@@ -128,7 +128,18 @@ decoder. `fast-png` is then imported lazily only *after* this runs.
   un-clipped layer with a dimmed surround.
 
 Toolbar: tool switch, size / tolerance stepper, **Undo**, **Redo**, **Auto-trim**
-(crop tool), **Reset**, **Skip**, **Use photo** and **Discard**.
+(crop tool), **Zoom to crop** (crop tool), **Reset**, **Skip**, **Use photo** and
+**Discard**.
+
+- **Wand** has a `Keep tapped` / `Remove tapped` toggle. Default `Keep` floods the
+  tapped region and removes everything else (a one-tap cut-out); `Remove` floods
+  and removes just the tapped region. Runs on a downscaled copy for speed; a tap
+  that changes nothing reports it.
+- **Crop zoom** scales the image so the crop rectangle fills the viewport
+  (`cropZoomLayout`), re-fitting live as the corners are dragged. The crop handles
+  sit in an un-clipped layer above the image.
+- **Erase** follows the finger via an SVG path; a stroke is broken when the finger
+  leaves the image so re-entering elsewhere never paints a line across it.
 
 Feedback: a spinner covers the image while the wand/save is working, and a
 transient caption reports what happened (e.g. "Nothing to trim yet — remove the

@@ -31,6 +31,40 @@ export function containRect(
   };
 }
 
+/**
+ * Zoom-to-crop layout: scales the image so the crop rectangle fills as much of
+ * the container as possible, centred. Used by the crop tool's "Zoom" mode so the
+ * kept region is shown large and the view re-fits as the crop is dragged.
+ */
+export function cropZoomLayout(
+  crop: CropRect,
+  imageWidth: number,
+  imageHeight: number,
+  containerWidth: number,
+  containerHeight: number,
+): ContainLayout | null {
+  if (
+    crop.width <= 0 ||
+    crop.height <= 0 ||
+    imageWidth <= 0 ||
+    imageHeight <= 0 ||
+    containerWidth <= 0 ||
+    containerHeight <= 0
+  ) {
+    return null;
+  }
+  const scale = Math.min(containerWidth / crop.width, containerHeight / crop.height);
+  const width = imageWidth * scale;
+  const height = imageHeight * scale;
+  return {
+    x: (containerWidth - crop.width * scale) / 2 - crop.x * scale,
+    y: (containerHeight - crop.height * scale) / 2 - crop.y * scale,
+    width,
+    height,
+    scale,
+  };
+}
+
 /** Screen point → image pixel coordinates (clamped to the image). */
 export function mapTouchToImage(
   touch: Point,

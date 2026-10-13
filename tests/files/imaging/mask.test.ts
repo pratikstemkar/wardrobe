@@ -1,6 +1,7 @@
 import {
   createMask,
   floodSelect,
+  maskExceptSelection,
   maskHasRemovals,
   mergeSelection,
   setMaskValues,
@@ -118,6 +119,13 @@ describe("mask", () => {
     expect([...changed]).toEqual([0]);
     expect(mask.data[0]).toBe(255);
     expect(mask.data[1]).toBe(0);
+  });
+
+  it("keeps only the selection (removes everything else)", () => {
+    const mask = createMask(3, 1);
+    const changed = maskExceptSelection(mask, Uint8Array.from([1, 0, 0]));
+    expect([...changed]).toEqual([1, 2]);
+    expect([...mask.data]).toEqual([0, 255, 255]);
   });
 
   it("sets and clears mask values for undo/redo", () => {

@@ -9,16 +9,17 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { Minus, Plus, Redo2, RotateCcw, Undo2 } from "lucide-react-native";
-import Svg, { Polyline } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 
 import {
   containRect,
+  cropZoomLayout,
   imageRectToView,
-  mapTouchToImage,
   resizeCropRect,
   type ContainLayout,
   type CropHandle,
   type CropRect,
+  type Point,
 } from "@/files/imaging";
 import { useTheme } from "@/theme";
 import { Button, Screen, SegmentedControl, Text } from "@/ui";
@@ -28,6 +29,7 @@ import {
   type EditedImage,
   type EditorTool,
   type ImageEditorSource,
+  type WandMode,
 } from "./use-image-editor";
 
 export interface ImageEditorProps {
@@ -46,36 +48,58 @@ const TOOL_OPTIONS: readonly { value: EditorTool; label: string }[] = [
   { value: "crop", label: "Crop" },
 ];
 
+const WAND_OPTIONS: readonly { value: WandMode; label: string }[] = [
+  { value: "keep", label: "Keep tapped" },
+  { value: "remove", label: "Remove tapped" },
+];
+
 const CORNERS: readonly CropHandle[] = ["nw", "ne", "sw", "se"];
 const HANDLE = 44;
 const LIVE_STROKE_COLOR = "#e6e6e6";
 
 /**
  * Full-screen crop + manual background-removal editor (docs/IMAGE_EDITOR.md).
- * Gestures use React Native's raw responder props; the removed-background
- * preview is a checkerboard overlay image produced by the imaging core, and the
- * in-progress brush drag is drawn live with `react-native-svg`.
+ * Gestures use React Native's raw responder props; committed removals are shown
+ * with a checkerboard overlay image, the in-progress brush drag is drawn live
+ * with `react-native-svg`, and the crop tool can zoom to fill the viewport.
  */
 export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorProps) {
   const { colors } = useTheme();
   const editor = useImageEditor(source);
-  const { dimensions, previewUri, liveStroke, crop, tool, status, ready, busy } = editor;
+  const { dimensions, previewUri, liveStroke, crop, tool, status, ready, busy, wandMode } = editor;
 
   const [container, setContainer] = useState({ width: 0, height: 0 });
+  const [zoom, setZoom] = useState(false);
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setContainer({ width, height });
   };
 
-  const layout = useMemo<ContainLayout | null>(
+  const fitLayout = useMemo<ContainLayout | null>(
     () =>
       dimensions
         ? containRect(dimensions.width, dimensions.height, container.width, container.height)
         : null,
     [dimensions, container],
   );
+  const zoomLayout = useMemo<ContainLayout | null>(
+    () =>
+      dimensions && crop.width > 0
+        ? cropZoomLayout(crop, dimensions.width, dimensions.height, container.width, container.height)
+        : null,
+    [dimensions, crop, container],
+  );
+  const layout = zoom && tool === "crop" ? (zoomLayout ?? fitLayout) : fitLayout;
 
   const cropDragRef = useRef<{ x: number; y: number; rect: CropRect } | null>(null);
+
+  const changeTool = useCallback(
+    (next: EditorTool) => {
+      editor.setTool(next);
+      if (next !== "crop") setZoom(false);
+    },
+    [editor],
+  );
 
   const handleDone = useCallback(async () => {
     const result = await editor.finish();
@@ -112,20 +136,17 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
     );
   }
 
-  const viewRect = layout
-    ? imageRectToView(crop, { ...layout, x: 0, y: 0 })
-    : null;
   const scale = layout?.scale ?? 1;
+  const cropRect = layout ? imageRectToView(crop, layout) : null;
 
-  const toImage = (event: GestureResponderEvent) =>
-    layout
-      ? mapTouchToImage(
-          { x: event.nativeEvent.locationX, y: event.nativeEvent.locationY },
-          { ...layout, x: 0, y: 0 },
-          dimensions.width,
-          dimensions.height,
-        )
-      : { x: 0, y: 0 };
+  /** Touch (relative to the image) → image pixels, or `null` when outside. */
+  const toImage = (event: GestureResponderEvent): Point | null => {
+    if (!layout) return null;
+    const x = event.nativeEvent.locationX / layout.scale;
+    const y = event.nativeEvent.locationY / layout.scale;
+    if (x < 0 || y < 0 || x > dimensions.width - 1 || y > dimensions.height - 1) return null;
+    return { x: Math.round(x), y: Math.round(y) };
+  };
 
   const beginCropDrag = (event: GestureResponderEvent, rect: CropRect) => {
     cropDragRef.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, rect };
@@ -146,12 +167,23 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
     );
   };
 
+  const strokePath = liveStroke
+    ? liveStroke.segments
+        .filter((segment) => segment.length > 0)
+        .map((segment) => `M ${segment.map((p) => `${p.x * scale},${p.y * scale}`).join(" L ")}`)
+        .join(" ")
+    : "";
+
   const hint =
     tool === "brush"
       ? "Paint over the background to erase it"
       : tool === "wand"
-        ? "Tap a background area to remove it"
-        : "Drag the corners to crop";
+        ? wandMode === "keep"
+          ? "Tap the item you want to keep"
+          : "Tap a background area to remove"
+        : zoom
+          ? "Drag the edges to adjust the crop"
+          : "Drag the corners to crop";
 
   return (
     <Screen scroll={false} contentContainerClassName="py-2">
@@ -175,74 +207,85 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
 
         <View className="flex-1 items-center justify-center" onLayout={onLayout}>
           {layout ? (
-            <View
-              style={{
-                position: "absolute",
-                left: layout.x,
-                top: layout.y,
-                width: layout.width,
-                height: layout.height,
-              }}
-            >
-              <View style={{ flex: 1, overflow: "hidden", borderRadius: 12 }}>
-                <Image
-                  source={{ uri: source.uri }}
-                  style={StyleSheet.absoluteFill}
-                  contentFit="fill"
-                />
-                {previewUri ? (
+            <>
+              {/* Clipped image layer (handles live above it so they are never cut off). */}
+              <View
+                style={[StyleSheet.absoluteFill, { overflow: "hidden", borderRadius: 12 }]}
+              >
+                <View
+                  style={{
+                    position: "absolute",
+                    left: layout.x,
+                    top: layout.y,
+                    width: layout.width,
+                    height: layout.height,
+                  }}
+                >
                   <Image
-                    source={{ uri: previewUri }}
+                    source={{ uri: source.uri }}
                     style={StyleSheet.absoluteFill}
                     contentFit="fill"
-                    cachePolicy="none"
                   />
-                ) : null}
+                  {previewUri ? (
+                    <Image
+                      source={{ uri: previewUri }}
+                      style={StyleSheet.absoluteFill}
+                      contentFit="fill"
+                      cachePolicy="none"
+                    />
+                  ) : null}
+
+                  {strokePath ? (
+                    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+                      <Path
+                        d={strokePath}
+                        fill="none"
+                        stroke={LIVE_STROKE_COLOR}
+                        strokeOpacity={0.9}
+                        strokeWidth={(liveStroke?.radius ?? 0) * 2 * scale}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </Svg>
+                  ) : null}
+
+                  {ready && tool === "brush" ? (
+                    <View
+                      style={StyleSheet.absoluteFill}
+                      onStartShouldSetResponder={() => true}
+                      onMoveShouldSetResponder={() => true}
+                      onResponderGrant={(event) => {
+                        const point = toImage(event);
+                        if (point) editor.beginStroke(point);
+                      }}
+                      onResponderMove={(event) => editor.extendStroke(toImage(event))}
+                      onResponderRelease={() => editor.endStroke()}
+                      onResponderTerminate={() => editor.endStroke()}
+                    />
+                  ) : null}
+                  {ready && tool === "wand" ? (
+                    <View
+                      style={StyleSheet.absoluteFill}
+                      onStartShouldSetResponder={() => true}
+                      onResponderGrant={(event) => {
+                        const point = toImage(event);
+                        if (point) editor.wandAt(point);
+                      }}
+                    />
+                  ) : null}
+                </View>
               </View>
 
-              {liveStroke && liveStroke.points.length > 0 ? (
-                <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-                  <Polyline
-                    points={liveStroke.points
-                      .map((point) => `${point.x * scale},${point.y * scale}`)
-                      .join(" ")}
-                    fill="none"
-                    stroke={LIVE_STROKE_COLOR}
-                    strokeOpacity={0.9}
-                    strokeWidth={liveStroke.radius * 2 * scale}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </Svg>
-              ) : null}
-
-              {ready && tool === "crop" && viewRect ? (
+              {ready && tool === "crop" && cropRect ? (
                 <CropOverlay
-                  layout={layout}
-                  rect={viewRect}
+                  width={container.width}
+                  height={container.height}
+                  rect={cropRect}
                   color={colors.primary}
+                  crop={crop}
+                  zoomed={zoom}
                   onBegin={beginCropDrag}
                   onMove={moveCropDrag}
-                  crop={crop}
-                />
-              ) : null}
-
-              {ready && tool === "brush" ? (
-                <View
-                  style={StyleSheet.absoluteFill}
-                  onStartShouldSetResponder={() => true}
-                  onMoveShouldSetResponder={() => true}
-                  onResponderGrant={(event) => editor.beginStroke(toImage(event))}
-                  onResponderMove={(event) => editor.extendStroke(toImage(event))}
-                  onResponderRelease={() => editor.endStroke()}
-                  onResponderTerminate={() => editor.endStroke()}
-                />
-              ) : null}
-              {ready && tool === "wand" ? (
-                <View
-                  style={StyleSheet.absoluteFill}
-                  onStartShouldSetResponder={() => true}
-                  onResponderGrant={(event) => editor.wandAt(toImage(event))}
                 />
               ) : null}
 
@@ -254,7 +297,7 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
                   <ActivityIndicator color="#ffffff" />
                 </View>
               )}
-            </View>
+            </>
           ) : null}
 
           {!ready && status === "loading" ? (
@@ -271,7 +314,7 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
           </Text>
         ) : null}
 
-        <SegmentedControl options={TOOL_OPTIONS} value={tool} onChange={editor.setTool} />
+        <SegmentedControl options={TOOL_OPTIONS} value={tool} onChange={changeTool} />
 
         {tool === "brush" ? (
           <Stepper
@@ -284,22 +327,33 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
           />
         ) : null}
         {tool === "wand" ? (
-          <Stepper
-            label="Tolerance"
-            value={editor.tolerance}
-            step={5}
-            min={0}
-            max={160}
-            onChange={editor.setTolerance}
-          />
+          <>
+            <SegmentedControl options={WAND_OPTIONS} value={wandMode} onChange={editor.setWandMode} />
+            <Stepper
+              label="Tolerance"
+              value={editor.tolerance}
+              step={5}
+              min={0}
+              max={160}
+              onChange={editor.setTolerance}
+            />
+          </>
         ) : null}
         {tool === "crop" ? (
-          <Button
-            variant="outline"
-            block
-            label="Trim to content"
-            onPress={editor.autoTrim}
-          />
+          <View className="flex-row gap-3">
+            <Button
+              variant="outline"
+              className="flex-1"
+              label="Trim to content"
+              onPress={editor.autoTrim}
+            />
+            <Button
+              variant={zoom ? "primary" : "outline"}
+              className="flex-1"
+              label={zoom ? "Fit image" : "Zoom to crop"}
+              onPress={() => setZoom((value) => !value)}
+            />
+          </View>
         ) : null}
 
         <View className="flex-row gap-2">
@@ -346,40 +400,50 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
 }
 
 function CropOverlay({
-  layout,
+  width,
+  height,
   rect,
   color,
   crop,
+  zoomed,
   onBegin,
   onMove,
 }: {
-  layout: ContainLayout;
+  width: number;
+  height: number;
   rect: CropRect;
   color: string;
   crop: CropRect;
+  zoomed: boolean;
   onBegin: (event: GestureResponderEvent, rect: CropRect) => void;
   onMove: (event: GestureResponderEvent, handle: CropHandle) => void;
 }) {
-  const width = layout.width;
-  const height = layout.height;
   const right = Math.max(0, width - (rect.x + rect.width));
   const bottom = Math.max(0, height - (rect.y + rect.height));
-
   const dim = { backgroundColor: "rgba(0,0,0,0.45)" } as const;
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      <View style={[dim, { position: "absolute", left: 0, top: 0, width, height: rect.y }]} />
-      <View
-        style={[dim, { position: "absolute", left: 0, top: rect.y + rect.height, width, height: bottom }]}
-      />
-      <View style={[dim, { position: "absolute", left: 0, top: rect.y, width: rect.x, height: rect.height }]} />
-      <View
-        style={[
-          dim,
-          { position: "absolute", left: rect.x + rect.width, top: rect.y, width: right, height: rect.height },
-        ]}
-      />
+      {!zoomed ? (
+        <>
+          <View style={[dim, { position: "absolute", left: 0, top: 0, width, height: Math.max(0, rect.y) }]} />
+          <View
+            style={[
+              dim,
+              { position: "absolute", left: 0, top: rect.y + rect.height, width, height: bottom },
+            ]}
+          />
+          <View
+            style={[dim, { position: "absolute", left: 0, top: rect.y, width: Math.max(0, rect.x), height: rect.height }]}
+          />
+          <View
+            style={[
+              dim,
+              { position: "absolute", left: rect.x + rect.width, top: rect.y, width: right, height: rect.height },
+            ]}
+          />
+        </>
+      ) : null}
 
       <View
         style={{
