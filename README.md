@@ -9,12 +9,12 @@ There is no account system, no backend, no cloud storage and no telemetry. All
 wardrobe data, photos and preferences stay on the device, and the app is fully
 functional in airplane mode.
 
-> Status: **Phases 0–5, 7 and 8 complete, plus most of Phase 6** — foundation,
-> design system, the local SQLite data layer, the app-private image lifecycle
-> (with an in-app crop / background-removal editor), wardrobe CRUD with photo
-> capture, the deterministic offline recommendation engine, Today + outfit
-> details, History, Favourites, Preferences and validated ZIP backup & restore,
-> plus multi-palette colour schemes. Remaining: the outfit builder and final QA.
+> Status: **Phases 0–6, 7 and 8 complete** — foundation, design system, the local
+> SQLite data layer, the app-private image lifecycle (with an in-app crop /
+> background-removal editor), wardrobe CRUD with photo capture, the deterministic
+> offline recommendation engine, Today + outfit details, History, the outfit
+> builder, Favourites, Preferences and validated ZIP backup & restore, plus
+> multi-palette colour schemes. Remaining: final QA (Phase 10).
 > See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
 
 ## Stack

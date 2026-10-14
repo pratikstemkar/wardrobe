@@ -25,6 +25,7 @@ function RootNavigator() {
         }}
       >
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="outfit/builder" options={{ presentation: "modal" }} />
       </Stack>
     </View>
   );

@@ -2,11 +2,12 @@
 
 > Tracker. Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked · 🔵 deferred
 >
-> Updated: 2026-10-14 — **Phases 0–5 complete**, plus the post-phase enhancements
-> (image editor, colour schemes), the **History** tab and **Favourites** (Phase 6),
+> Updated: 2026-10-14 — **Phases 0–6 complete** (foundation, data layer, wardrobe
+> CRUD, recommendation engine, Today + outfit details, History, Favourites and the
+> outfit builder), plus the post-phase enhancements (image editor, colour schemes),
 > all of **Phase 7** (preferences) and **Phase 8** (backup & restore).
-> **Remaining:** the Phase 6 **outfit builder**, and **Phase 10** (QA & release
-> prep). Phase 9 (on-device AI) is deferred post-MVP.
+> **Remaining:** **Phase 10** (QA & release prep). Phase 9 (on-device AI) is
+> deferred post-MVP.
 
 ## Phase board
 
@@ -18,7 +19,7 @@
 | 3 | Wardrobe CRUD & photo import | 🟢 done | L | 2 |
 | 4 | Recommendation engine | 🟢 done | L | 2 |
 | 5 | Today screen & outfit details | 🟢 done | M | 3, 4 |
-| 6 | Outfit builder, favorites & history | 🟡 history + favourites done, builder left | M | 5 |
+| 6 | Outfit builder, favorites & history | 🟢 done | M | 5 |
 | 7 | Preferences & personalization | 🟢 done | S | 5 |
 | 8 | Backup & restore | 🟢 done | M | 2 |
 | 9 | On-device AI — deferred post-MVP | 🔵 deferred | L | resume later |
@@ -194,7 +195,7 @@ Notes / deviations
 - Individual-item wear penalties are gentle, so the same core pieces can recur
   across the three suggestions while the combinations differ.
 
-## Phase 6 — Builder, favorites & history 🟡
+## Phase 6 — Builder, favorites & history 🟢
 
 History (done)
 - [x] History tab: virtualised wear log grouped by date (Today / Yesterday / date)
@@ -217,9 +218,19 @@ Favourites (done)
 - [x] Favourites list (`/favourites`) — outfits where `is_favorite`, with piece
       thumbnails, reachable from Profile
 
-Remaining
-- [ ] **Builder** (`/outfit/builder`): per-role selection, live validity + score
-      preview, save custom outfit
+Builder (done)
+- [x] `/outfit/builder` (modal) — pick per role via a bottom sheet, switch
+      between a top+bottom and a one-piece base, add up to two accessories
+- [x] Live validity: a shared pure `validateOutfit` (footwear required, one base
+      kind, ≤1 structural role, ≤2 accessories) drives the issue list and the
+      Save gate
+- [x] Live score preview: reuses the engine's `scoreCandidate`/`explainCandidate`
+      with the current occasion, so numbers match Today and outfit details
+- [x] Save as a `custom` outfit with its explanation + context, then open details
+- [x] Reachable from Profile, Today and the Favourites empty state
+- [x] Tests: `tests/core/engine/validate.test.ts` (rule matrix) and
+      `tests/app/outfit-builder.test.tsx` (validity gate, save, base switch,
+      accessory cap)
 
 ## Phase 7 — Preferences & personalization 🟢
 
@@ -273,7 +284,7 @@ Done
       APK on a GitHub Release); first release tagged `v0.0.1`
 - [x] `app.json` basics (name, slug, icons, versionCode, permissions) + version
       label shown in Profile
-- [x] Full suite green via `bun run test` (344 tests, 48 suites); `tsc --noEmit`
+- [x] Full suite green via `bun run test` (357 tests, 50 suites); `tsc --noEmit`
       and `expo lint` clean
 
 Remaining

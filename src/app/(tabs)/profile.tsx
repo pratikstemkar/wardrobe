@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Heart, Settings as SettingsIcon, SlidersHorizontal } from "lucide-react-native";
+import { Heart, Settings as SettingsIcon, Shirt, SlidersHorizontal } from "lucide-react-native";
 
 import { useProfileStats } from "@/data/hooks";
 import { appVersionLabel } from "@/lib/app-version";
@@ -52,6 +52,19 @@ export default function ProfileScreen() {
             icon={<Heart size={20} color={colors.mutedForeground} />}
             chevron
             onPress={() => router.push("/favourites")}
+          />
+        </View>
+
+        <View className="gap-3">
+          <Text variant="label" className="text-muted-foreground">
+            Outfits
+          </Text>
+          <ListItem
+            label="Build an outfit"
+            description="Assemble pieces yourself and preview the match score"
+            icon={<Shirt size={20} color={colors.mutedForeground} />}
+            chevron
+            onPress={() => router.push("/outfit/builder")}
           />
         </View>
 

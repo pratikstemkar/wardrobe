@@ -99,6 +99,14 @@ export default function TodayScreen() {
               onPress={regenerate}
             />
 
+            <Button
+              variant="outline"
+              block
+              label="Build your own"
+              icon={<Shirt size={18} color={colors.foreground} />}
+              onPress={() => router.push("/outfit/builder")}
+            />
+
             {actions.error ? (
               <Text className="text-destructive">{actions.error}</Text>
             ) : null}
@@ -109,11 +117,18 @@ export default function TodayScreen() {
                 title="Not enough to build an outfit yet"
                 description="An outfit needs footwear plus a top and bottom — or a one-piece."
                 action={
-                  <Button
-                    variant="outline"
-                    label="Open wardrobe"
-                    onPress={() => router.push("/wardrobe")}
-                  />
+                  <View className="gap-2">
+                    <Button
+                      variant="outline"
+                      label="Open wardrobe"
+                      onPress={() => router.push("/wardrobe")}
+                    />
+                    <Button
+                      variant="ghost"
+                      label="Build your own"
+                      onPress={() => router.push("/outfit/builder")}
+                    />
+                  </View>
                 }
               />
             ) : (

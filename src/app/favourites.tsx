@@ -7,7 +7,7 @@ import type { ClothingItem } from "@/core/types/clothing";
 import { useItems, useOutfits } from "@/data/hooks";
 import { PieceThumbnail } from "@/features/outfit/piece-thumbnail";
 import { useTheme } from "@/theme";
-import { Card, DetailHeader, EmptyState, Screen, Skeleton, Text } from "@/ui";
+import { Button, Card, DetailHeader, EmptyState, Screen, Skeleton, Text } from "@/ui";
 
 export default function FavouritesScreen() {
   const router = useRouter();
@@ -44,6 +44,13 @@ export default function FavouritesScreen() {
             icon={<Heart size={26} color={colors.primary} />}
             title="No favourites yet"
             description="Open an outfit and tap the heart to keep it here."
+            action={
+              <Button
+                variant="outline"
+                label="Build an outfit"
+                onPress={() => router.push("/outfit/builder")}
+              />
+            }
           />
         ) : (
           outfits.map((outfit) => (
