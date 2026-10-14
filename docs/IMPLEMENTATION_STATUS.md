@@ -217,6 +217,10 @@ History (done)
 Favourites (done)
 - [x] Favourites list (`/favourites`) — outfits where `is_favorite`, with piece
       thumbnails, reachable from Profile
+- [x] **My outfits** (`/outfits`) — every saved outfit (custom + recommended),
+      linked from Profile; shares the `OutfitList` component with Favourites
+- [x] Today distinguishes **generated** suggestions ("Generated for you") from a
+      separate **Saved outfits** section, with a "View all" link to `/outfits`
 
 Builder (done)
 - [x] `/outfit/builder` (modal) — pick per role via a bottom sheet, switch
@@ -284,7 +288,7 @@ Done
       APK on a GitHub Release); first release tagged `v0.0.1`
 - [x] `app.json` basics (name, slug, icons, versionCode, permissions) + version
       label shown in Profile
-- [x] Full suite green via `bun run test` (357 tests, 50 suites); `tsc --noEmit`
+- [x] Full suite green via `bun run test` (361 tests, 52 suites); `tsc --noEmit`
       and `expo lint` clean
 
 Remaining
