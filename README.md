@@ -9,12 +9,13 @@ There is no account system, no backend, no cloud storage and no telemetry. All
 wardrobe data, photos and preferences stay on the device, and the app is fully
 functional in airplane mode.
 
-> Status: **Phase 5 complete + History** — foundation, design system, the local
-> SQLite data layer, the app-private image lifecycle, wardrobe CRUD with photo
-> capture, the deterministic offline recommendation engine, the Today screen
-> with outfit details, and the History tab (wear log with filters, stats and
-> per-item wear counts). See
-> [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+> Status: **Phases 0–5, 7 and 8 complete, plus most of Phase 6** — foundation,
+> design system, the local SQLite data layer, the app-private image lifecycle
+> (with an in-app crop / background-removal editor), wardrobe CRUD with photo
+> capture, the deterministic offline recommendation engine, Today + outfit
+> details, History, Favourites, Preferences and validated ZIP backup & restore,
+> plus multi-palette colour schemes. Remaining: the outfit builder and final QA.
+> See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
 
 ## Stack
 
@@ -30,10 +31,10 @@ functional in airplane mode.
 | Local database | expo-sqlite (raw SQL + `PRAGMA user_version` migrations) |
 | Forms | React Hook Form |
 | Tooling | **Bun** (install, scripts, tests) · ESLint · Jest |
-| Tests | jest-expo + React Native Testing Library · sql.js (DB, later) |
+| Tests | jest-expo + React Native Testing Library · sql.js (DB) |
 
-Planned for later phases: ZIP backup via `fflate`. On-device AI is
-deliberately **deferred** (see
+ZIP backup & restore ships via `fflate`. On-device AI is deliberately
+**deferred** (see
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), ADR-008).
 
 ## Recommendation engine
@@ -84,12 +85,13 @@ Then scan the QR code with Expo Go.
 | `bun run android` / `bun run ios` | Start targeting a platform |
 | `bun run lint` | ESLint (`expo lint`) |
 | `bun run typecheck` | `tsc --noEmit` |
-| `bun test` | Run all Jest projects |
-| `bun test:core` | Platform-agnostic logic tests (Node) |
-| `bun test:app` | React Native component tests (jest-expo) |
+| `bun run test` | Run all Jest projects |
+| `bun run test:core` | Platform-agnostic logic tests (Node) |
+| `bun run test:app` | React Native component tests (jest-expo) |
 
-Run `bun run lint && bun run typecheck && bun test` before considering a task
-done.
+Run `bun run lint && bun run typecheck && bun run test` before considering a task
+done. (Use `bun run test`, not `bun test` — the latter invokes Bun's built-in
+runner instead of Jest.)
 
 ### Continuous integration
 
@@ -115,9 +117,9 @@ src/
 ├── app/        # Expo Router screens (thin — no business logic)
 ├── core/       # PURE TypeScript: types, colour rules, recommendation engine
 ├── data/       # SQLite adapter, migrations, repositories, settings, hooks
-├── files/      # Image lifecycle in app-private storage
-├── backup/     # ZIP export / import                        (Phase 8)
-├── features/   # Feature modules (wardrobe, add, item forms)
+├── files/      # Image lifecycle + imaging core (crop / background removal)
+├── backup/     # ZIP export / import
+├── features/   # Feature modules (wardrobe, add, item, today, outfit, history…)
 ├── ui/         # Design-system components
 ├── theme/      # Design tokens + theme provider
 └── lib/        # Small shared utilities
@@ -125,11 +127,13 @@ src/
 
 ### Design system
 
-Colours are defined **once** in `src/theme/tokens.ts` and derived into CSS
+Colours are defined **once** in `src/theme/palettes.ts` and derived into CSS
 variables consumed by NativeWind utilities (`bg-background`, `text-foreground`,
-`bg-card`, …). The `ThemeProvider` applies the active scheme's variables and
-supports **System / Light / Dark** mode. The same layout and components are used
-for both themes — only token values differ.
+`bg-card`, …). The `ThemeProvider` applies the active palette's variables; the app
+ships several palettes (Warm, Catppuccin, Dracula, Nord, Gruvbox, Rosé Pine,
+Solarized, Tokyo Night) and the user picks one in Settings. Every palette fills
+the same ten semantic tokens, so the same layout and components restyle
+automatically — only token values differ.
 
 ## Offline-by-design rules
 

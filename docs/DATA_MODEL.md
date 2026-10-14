@@ -1,7 +1,8 @@
 # Wardrobe AI — Data Model
 
-> Status: Phase 0 proposal. SQLite schema, relationships, migrations, image
-> lifecycle, and backup format. Store **image paths** in SQLite, never blobs.
+> Status: implemented (schema v1). SQLite schema, relationships, migrations,
+> image lifecycle, and backup format. Store **image paths** in SQLite, never
+> blobs.
 
 ## 1. Entity overview
 

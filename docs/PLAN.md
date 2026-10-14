@@ -1,8 +1,8 @@
 # Wardrobe AI — Implementation Plan
 
-> Status: Phase 0 (planning) — awaiting approval. No application code has been
-> written. Companion docs: `ARCHITECTURE.md`, `DATA_MODEL.md`,
-> `IMPLEMENTATION_STATUS.md`.
+> Status: approved. This document remains the source plan (phases, acceptance
+> criteria, risks); the live tracker is `IMPLEMENTATION_STATUS.md`. Companion
+> docs: `ARCHITECTURE.md`, `DATA_MODEL.md`.
 
 ## 1. Product summary
 
@@ -62,7 +62,7 @@ Sizing: S (small) / M (medium) / L (large). Dependencies are hard gates.
 
 ### Phase 0 — Repository inspection & planning ✅ (this document)
 - Goals: verified repo assessment, architecture, schema, plan.
-- Done: all four planning docs delivered; awaiting approval.
+- Done: all four planning docs delivered and approved; Phase 1 kicked off.
 
 ### Phase 1 — Foundation & design system (M)
 - Deps: Phase 0 approval.

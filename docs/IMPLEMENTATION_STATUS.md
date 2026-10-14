@@ -1,34 +1,30 @@
 # Wardrobe AI — Implementation Status
 
-> Tracker. Legend: ⚪ not started · 🟡 in progress/review · 🟢 done · 🔴 blocked · 🔵 deferred
-> Updated: 2026-10-13 — **Phases 1–5 complete** (foundation + design system;
-> SQLite data layer + image lifecycle; wardrobe CRUD & photo import; the
-> deterministic recommendation engine; Today + outfit details), plus the
-> **History** tab (wear log) from Phase 6, verified end to end. Next: Phase 6
-> (outfit builder & favourites).
-> Updated: 2026-10-13 — **Phases 1–5 complete** plus the image editor, a
-> Profile/Preferences/Settings pass (profile hub with stats, style & season
-> preferences, favourites, validated ZIP backup & restore) and multi-palette
-> colour schemes. Next: Phase 6 (outfit builder + history content) and Phase 10
-> (QA).
+> Tracker. Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked · 🔵 deferred
+>
+> Updated: 2026-10-14 — **Phases 0–5 complete**, plus the post-phase enhancements
+> (image editor, colour schemes), the **History** tab and **Favourites** (Phase 6),
+> all of **Phase 7** (preferences) and **Phase 8** (backup & restore).
+> **Remaining:** the Phase 6 **outfit builder**, and **Phase 10** (QA & release
+> prep). Phase 9 (on-device AI) is deferred post-MVP.
 
 ## Phase board
 
 | # | Phase | Status | Size | Depends on |
 |---|-------|--------|------|------------|
-| 0 | Repository inspection & planning | 🟡 awaiting approval | S | — |
+| 0 | Repository inspection & planning | 🟢 done | S | — |
 | 1 | Foundation & design system | 🟢 done | M | 0 |
 | 2 | Database & image filesystem | 🟢 done | M | 1 |
 | 3 | Wardrobe CRUD & photo import | 🟢 done | L | 2 |
 | 4 | Recommendation engine | 🟢 done | L | 2 |
 | 5 | Today screen & outfit details | 🟢 done | M | 3, 4 |
-| 6 | Outfit builder, favorites & history | 🟡 history done | M | 5 |
-| 7 | Preferences & personalization | ⚪ | S | 5 |
-| 8 | Backup & restore | ⚪ | M | 2 |
+| 6 | Outfit builder, favorites & history | 🟡 history + favourites done, builder left | M | 5 |
+| 7 | Preferences & personalization | 🟢 done | S | 5 |
+| 8 | Backup & restore | 🟢 done | M | 2 |
 | 9 | On-device AI — deferred post-MVP | 🔵 deferred | L | resume later |
-| 10 | QA & release prep | ⚪ | M | 1–8 |
+| 10 | QA & release prep | 🟡 partial | M | 1–8 |
 
-## Phase 0 — Planning 🟡
+## Phase 0 — Repository inspection & planning 🟢
 
 - [x] Inspect repository & verify toolchain (empty dir; Node 26.10.0; Bun
       1.4.2; expo CLI 57.0.28; SDK 57 stable / SDK 58 on RN RC; no Android
@@ -36,7 +32,7 @@
 - [x] Architecture + ADRs → `ARCHITECTURE.md`
 - [x] Schema + migrations + image lifecycle + backup format → `DATA_MODEL.md`
 - [x] Phased plan + testing strategy + risks → `PLAN.md`
-- [ ] **User approval to start Phase 1** ← current gate
+- [x] User approval to start Phase 1
 
 ## Phase 1 — Foundation & design system 🟢
 
@@ -55,8 +51,8 @@ Acceptance (verified)
 - [x] `bunx expo start` boots (Metro running; `/status` = `packager-status:running`,
       manifest HTTP 200) and `bunx expo export --platform android` bundles
       (3650 modules → Hermes bytecode)
-- [x] Theme toggle restyles all tokens; `bun test` 18/18 green,
-      `bunx tsc --noEmit` clean, `bun run lint` clean, `expo-doctor` 21/21
+- [x] Theme toggle restyles all tokens; tests green, `bunx tsc --noEmit` clean,
+      `bun run lint` clean, `expo-doctor` 21/21
 - [x] Baseline commit
 
 Notes / deviations
@@ -92,8 +88,7 @@ Acceptance (verified)
       (outfit survives as partial; history keeps its snapshot)
 - [x] Orphan sweep deletes only unreferenced `images/items/<led-id>*` files and
       never touches foreign files
-- [x] Theme persists via `app_settings` (`theme.mode`); `bun test` 85/85 green,
-      `tsc --noEmit` + `expo lint` clean, `expo export` bundles (7.2 MB)
+- [x] Theme persists via `app_settings` (`theme.mode`)
 
 Notes / deviations
 - SQL lives in `src/data/migrations/0001-init.ts` (TS template string) rather
@@ -111,7 +106,7 @@ Notes / deviations
 Tasks
 - [x] Wardrobe grid + search + category chips + status filters + counts +
       empty/no-match states
-- [x] Add flow: camera/gallery → preview → RHF+zod attribute form → save
+- [x] Add flow: camera/gallery → preview → attribute form → save
 - [x] Details: edit, laundry toggle, archive/restore, favourite, delete
       (impact warning), replace photo
 - [x] Manual colour swatch picker in the Add/Edit form (no auto-extraction)
@@ -122,10 +117,8 @@ Acceptance (verified)
 - [x] Add → edit → archive → delete works fully offline; the grid refreshes via
       Query invalidation (covered by `tests/app/use-items.test.tsx`)
 - [x] Status filtering is exposed by the repository (`status = 'available'`),
-      which the Phase 4 engine will read to exclude laundry/archived items
+      which the Phase 4 engine reads to exclude laundry/archived items
 - [x] Colour is chosen from the manual swatch palette only
-- [x] 105 tests green (16 suites), `tsc --noEmit` + `expo lint` clean,
-      `expo export` bundles (7.5 MB)
 
 Notes / deviations
 - The wardrobe grid renders all items in a wrapping layout rather than a
@@ -153,14 +146,13 @@ Tasks
 - [x] Seeded RNG (mulberry32) + seed helper so a day's outfits are stable
 
 Acceptance (verified)
-- [x] ~50 engine tests plus learning coverage — 213 tests green overall
-      (26 suites): colour/pattern compatibility, occasion + formality,
-      one-piece outfits, required roles, wear penalty, diversity, feedback,
-      empty wardrobe, determinism, missing-attribute neutrality, bounded
-      generation, season resolution, providers
+- [x] ~50 engine tests plus learning coverage — colour/pattern compatibility,
+      occasion + formality, one-piece outfits, required roles, wear penalty,
+      diversity, feedback, empty wardrobe, determinism, missing-attribute
+      neutrality, bounded generation, season resolution, providers
 - [x] No React Native / Expo imports under `src/core` (lint-enforced; the
       engine runs in a plain Node Jest project)
-- [x] `tsc --noEmit` + `expo lint` clean, `expo export` bundles (7.5 MB)
+- [x] `tsc --noEmit` + `expo lint` clean, `expo export` bundles
 
 Notes / deviations
 - Colour compatibility is family-based with a small explicit pair table rather
@@ -193,8 +185,6 @@ Acceptance (verified)
 - [x] Mark-worn writes history + snapshot + feedback + weights instantly, and
       invalidates the recommendation query (covered by
       `tests/app/today-actions.test.tsx`)
-- [x] 240 tests green (31 suites), `tsc --noEmit` + `expo lint` clean,
-      `expo export` bundles (7.6 MB)
 
 Notes / deviations
 - The stored explanation now carries `context` (occasion + season) so an outfit
@@ -203,49 +193,6 @@ Notes / deviations
   (`useScoringContext`), so a swap updates the score and reasons immediately.
 - Individual-item wear penalties are gentle, so the same core pieces can recur
   across the three suggestions while the combinations differ.
-
-## Image editor — crop + manual background removal 🟢 (post-Phase 5 enhancement)
-
-Tasks
-- [x] Pure imaging core (`src/files/imaging`): mask + brush, magic-wand flood
-      select (tolerance), crop/content bounds, coordinate maths, PNG
-      normalisation, base64 — all RN-free and unit tested
-- [x] Expo adapter (`src/files/expo-image-editor.ts`): manipulator → fast-png
-      decode → RGBA edits → transparent PNG in cache
-- [x] PNG storage path: extension-aware `image-paths`, format-aware
-      `ImageProcessor`, stale-format cleanup on replace
-- [x] Editor UI (`src/features/image-editor`): crop handles, brush eraser,
-      wand, undo/redo, trim-to-content, checkerboard transparency preview
-- [x] Wired into `(tabs)/add` and `/item/[id]`; native picker crop disabled
-- [x] Docs: `docs/IMAGE_EDITOR.md`; ADR-006 + DATA_MODEL §5 updated for PNG
-
-Acceptance (verified)
-- [x] `npx jest` 290 tests green (37 suites); `tsc --noEmit` + `expo lint` clean
-- [x] Background-removed items round-trip as PNG with alpha; JPEG items unchanged
-- [x] Automatic (model-based) removal deferred behind a future dev-build flag
-
-Notes / deviations
-- The preview uses a checkerboard overlay PNG (`data:` URI) rather than
-  `react-native-svg`; gestures use RN responder props rather than a
-  `PanResponder` instance (keeps the React Compiler lint rules happy). The
-  **in-progress** brush stroke is drawn live with `react-native-svg`.
-- `fast-png` (pure JS) added for PNG decode/encode; `upng-js` is the fallback.
-- **Device fixes (2026-10-13):** Expo's runtime ships a UTF-8-only `TextDecoder`,
-  so `fast-png`'s `new TextDecoder('latin1')` crashed the editor — now wrapped by
-  `src/files/imaging/text-encoding.ts` before the lazy `fast-png` import. Added a
-  `Discard` action to the editor and the Add form.
-- **Performance pass (2026-10-13):** editing resolution dropped to 1080px; the
-  photo now lays out immediately while the pixel buffer loads in the background;
-  the checkerboard overlay is regenerated only on discrete changes (the live
-  stroke is SVG); the wand runs on a 384px copy with an inlined flood fill and a
-  working spinner; crop overlay coordinates fixed (was offset for portrait
-  images) and handles moved to an un-clipped layer; "Trim to content" now
-  reports its result.
-- **Interaction pass (2026-10-13):** wand defaults to "keep the tapped area"
-  (remove everything else) with a keep/remove toggle; erase breaks its stroke
-  when the finger leaves the image instead of painting the clamped edge; crop
-  gained an interactive **Zoom to crop** mode that fits the cropped region to the
-  viewport.
 
 ## Phase 6 — Builder, favorites & history 🟡
 
@@ -263,34 +210,16 @@ History (done)
 - [x] Thumbnails fall back to a placeholder when the swept file is gone
 - [x] Repository `list` filters by occasion and orders by local date then time;
       `remove(id)` / `clear()` added
+- [x] History snapshots render after source item deletion (covered by the
+      repository test — no UI change needed)
 
-Remaining
-- [ ] Builder: per-role selection, live validity + score preview, save custom
-- [ ] Favorites list (from outfits where `is_favorite`)
-- [ ] History snapshots render after source item deletion (already covered by
-      the repository test — no UI change needed)
-
-## Phase 7 — Preferences ⚪
-## Colour schemes 🟢 (post-Phase 8 enhancement)
-
-- [x] Palette-only theming: each scheme is one fixed look; the System/Light/Dark
-      control is gone
-- [x] Palettes: Warm (+ Warm Dark), Catppuccin (Latte/Frappé/Macchiato/Mocha),
-      Dracula (+ Alucard), Nord (+ Light), Gruvbox (Light/Dark), Rosé Pine
-      (+ Dawn), Solarized (Light/Dark), Tokyo Night (+ Day)
-- [x] `src/theme/palettes.ts` is the single source of truth; every palette fills
-      the same ten semantic tokens, so all screens restyle for free
-- [x] Theme picker (grid of palette previews) in Settings; the choice persists in
-      `app_settings` (`theme.palette`)
-- [x] Tests: palette integrity (all tokens, valid hex, unique ids) and the picker
-
-## Phase 6 — Builder, favorites & history 🟡
-
+Favourites (done)
 - [x] Favourites list (`/favourites`) — outfits where `is_favorite`, with piece
       thumbnails, reachable from Profile
-- [ ] Builder: per-role selection, live validity + score preview, save custom
-- [ ] History content: grouped by date + filters; per-item wear counts
-- [ ] History snapshots render after source item deletion
+
+Remaining
+- [ ] **Builder** (`/outfit/builder`): per-role selection, live validity + score
+      preview, save custom outfit
 
 ## Phase 7 — Preferences & personalization 🟢
 
@@ -336,13 +265,76 @@ build. Research preserved in ARCHITECTURE §10.
 - [ ] (future) Go/no-go documented; if go: dev-build flag + model manager
 - [ ] (future) Model-absence path keeps all prior tests green
 
-## Phase 10 — QA & release prep ⚪
+## Phase 10 — QA & release prep 🟡
 
-- [ ] Full suite green + coverage review
-- [ ] Airplane-mode manual checklist (all core flows)
-- [ ] Performance pass (300-item fixture: grid scroll, engine timing)
-- [ ] app.json polish (name, slug, icons, splash); README; docs sync
+Done
+- [x] Release plumbing: `RELEASING.md`, release skill, `.github/workflows/ci.yml`
+      (lint + typecheck + test on Bun) and `release-android.yml` (tag → signed
+      APK on a GitHub Release); first release tagged `v0.0.1`
+- [x] `app.json` basics (name, slug, icons, versionCode, permissions) + version
+      label shown in Profile
+- [x] Full suite green via `bun run test` (344 tests, 48 suites); `tsc --noEmit`
+      and `expo lint` clean
+
+Remaining
+- [ ] Coverage review
+- [ ] Airplane-mode manual checklist (all core flows, on device)
+- [ ] Performance pass (300-item fixture: grid scroll, engine timing, backup
+      timing)
+- [ ] Branding polish (splash screen config) and final README/docs sync
 - [ ] Build path decision (Expo Go demo / EAS / local toolchain)
+
+## Post-phase enhancements
+
+### Image editor — crop + manual background removal 🟢 (after Phase 5)
+
+- [x] Pure imaging core (`src/files/imaging`): mask + brush, magic-wand flood
+      select (tolerance), crop/content bounds, coordinate maths, PNG
+      normalisation, base64 — all RN-free and unit tested
+- [x] Expo adapter (`src/files/expo-image-editor.ts`): manipulator → fast-png
+      decode → RGBA edits → transparent PNG in cache
+- [x] PNG storage path: extension-aware `image-paths`, format-aware
+      `ImageProcessor`, stale-format cleanup on replace
+- [x] Editor UI (`src/features/image-editor`): crop handles, brush eraser,
+      wand, undo/redo, trim-to-content, checkerboard transparency preview
+- [x] Wired into `(tabs)/add` and `/item/[id]`; native picker crop disabled
+- [x] Docs: `docs/IMAGE_EDITOR.md`; ADR-006 + DATA_MODEL §5 updated for PNG
+
+Notes / deviations
+- The preview uses a checkerboard overlay PNG (`data:` URI) rather than
+  `react-native-svg`; gestures use RN responder props rather than a
+  `PanResponder` instance (keeps the React Compiler lint rules happy). The
+  **in-progress** brush stroke is drawn live with `react-native-svg`.
+- `fast-png` (pure JS) added for PNG decode/encode; `upng-js` is the fallback.
+- **Device fixes (2026-10-13):** Expo's runtime ships a UTF-8-only `TextDecoder`,
+  so `fast-png`'s `new TextDecoder('latin1')` crashed the editor — now wrapped by
+  `src/files/imaging/text-encoding.ts` before the lazy `fast-png` import. Added a
+  `Discard` action to the editor and the Add form.
+- **Performance pass (2026-10-13):** editing resolution dropped to 1080px; the
+  photo now lays out immediately while the pixel buffer loads in the background;
+  the checkerboard overlay is regenerated only on discrete changes (the live
+  stroke is SVG); the wand runs on a 384px copy with an inlined flood fill and a
+  working spinner; crop overlay coordinates fixed (was offset for portrait
+  images) and handles moved to an un-clipped layer; "Trim to content" now
+  reports its result.
+- **Interaction pass (2026-10-13):** wand defaults to "keep the tapped area"
+  (remove everything else) with a keep/remove toggle; erase breaks its stroke
+  when the finger leaves the image instead of painting the clamped edge; crop
+  gained an interactive **Zoom to crop** mode that fits the cropped region to the
+  viewport.
+
+### Colour schemes 🟢 (after Phase 8)
+
+- [x] Palette-only theming: each scheme is one fixed look; the System/Light/Dark
+      control is gone
+- [x] Palettes: Warm (+ Warm Dark), Catppuccin (Latte/Frappé/Macchiato/Mocha),
+      Dracula (+ Alucard), Nord (+ Light), Gruvbox (Light/Dark), Rosé Pine
+      (+ Dawn), Solarized (Light/Dark), Tokyo Night (+ Day)
+- [x] `src/theme/palettes.ts` is the single source of truth; every palette fills
+      the same ten semantic tokens, so all screens restyle for free
+- [x] Theme picker (grid of palette previews) in Settings; the choice persists in
+      `app_settings` (`theme.palette`)
+- [x] Tests: palette integrity (all tokens, valid hex, unique ids) and the picker
 
 ## MVP gate
 

@@ -1,7 +1,7 @@
 # Wardrobe AI — Architecture
 
-> Status: Phase 0 proposal. Awaiting approval before implementation.
-> Copy into `wardrobe/docs/` at Phase 1 kickoff.
+> Status: approved architecture, implemented through Phase 8. Kept as the design
+> reference; the live tracker is `IMPLEMENTATION_STATUS.md`.
 
 ## 1. Overview
 
@@ -53,7 +53,7 @@ all Expo APIs behind small interfaces so features never touch `expo-*` directly.
 | Runtime / package manager | **Bun** 1.4.2 (`bun install`, `bunx`, `bun run`; lockfile `bun.lock`) | ✅ Verified installed. Node 26.10.0 kept as a fallback runner — ADR-011 |
 | Navigation | Expo Router (SDK-pinned via `bunx expo install`) | ⚠️ Exact major resolved at install time |
 | Styling | NativeWind v4 + tailwindcss | ⚠️ Verify RN 0.86 compat at install |
-| Components | React Native Reusables (NativeWind-based primitives) | ⚠️ Verify at install |
+| Components | In-house primitives (NativeWind + `class-variance-authority` + `cn`) | Reusables planned in Phase 0, replaced at Phase 1 — see ADR-004 update |
 | Icons | lucide-react-native (needs react-native-svg) | Standard pairing |
 | DB | expo-sqlite (async API) + custom migration runner | ✅ Ships with SDK |
 | Images | expo-image-picker, expo-image-manipulator, expo-file-system (new File/Directory API), expo-image (rendering) | ✅ Ships with SDK |
@@ -106,7 +106,12 @@ lockfile owner (`bun.lock`); npm/yarn lockfiles are not used.
   via NativeWind), so the themes cannot drift into "unrelated products".
 - **Alternatives rejected**: Tamagui (heavier runtime), gluestack (larger API
   surface), plain StyleSheet (slower iteration, no token story).
-- **Status**: Accepted.
+- **Update (Phase 1)**: the Reusables copy-in CLI was dropped. The design system
+  is in-house (`src/ui`) built on the same NativeWind + cva + `cn` primitives, so
+  the token story and restyling guarantees are unchanged. As a result
+  `react-native-reanimated` / `react-native-gesture-handler` are not installed
+  until an animation or interaction actually needs them.
+- **Status**: Accepted (amended).
 
 ### ADR-005 — Backup format: ZIP (fflate) with manifest + JSON data + images
 - **Context**: Expo FileSystem cannot zip; `react-native-zip-archive` needs a
