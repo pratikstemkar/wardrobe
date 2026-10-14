@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Check, ChevronLeft, Heart, ThumbsDown, ThumbsUp } from "lucide-react-native";
+import { Check, ChevronLeft, Heart, Pencil, ThumbsDown, ThumbsUp } from "lucide-react-native";
 
 import { explainCandidate, scoreCandidate } from "@/core/engine";
 import { resolveSeason } from "@/core/engine/season";
@@ -18,6 +18,7 @@ import {
   useRecentHistory,
   useRecordFeedback,
   useRecordWear,
+  useRenameOutfit,
   useReplaceOutfitItems,
   useSeasonPreferences,
   useSetOutfitFavorite,
@@ -34,6 +35,7 @@ import {
   Card,
   ColorSwatch,
   EmptyState,
+  Input,
   ScoreBar,
   Screen,
   Sheet,
@@ -54,10 +56,13 @@ export default function OutfitDetailsScreen() {
   const seasonPreferences = useSeasonPreferences();
   const setFavorite = useSetOutfitFavorite();
   const replaceItems = useReplaceOutfitItems();
+  const renameOutfit = useRenameOutfit();
   const recordFeedback = useRecordFeedback();
   const recordWear = useRecordWear();
 
   const [swapRole, setSwapRole] = useState<OutfitRole | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
 
   const outfit = outfitQuery.data;
   const items = useMemo(() => itemsQuery.data ?? [], [itemsQuery.data]);
@@ -172,6 +177,17 @@ export default function OutfitDetailsScreen() {
     setSwapRole(null);
   };
 
+  const openRename = () => {
+    setNameDraft(outfit.name ?? "");
+    setRenaming(true);
+  };
+
+  const saveName = () => {
+    const trimmed = nameDraft.trim();
+    renameOutfit.mutate({ id: outfit.id, name: trimmed.length > 0 ? trimmed : null });
+    setRenaming(false);
+  };
+
   const explanation = live?.explanation ?? outfit.explanation?.factors ?? [];
 
   return (
@@ -203,7 +219,19 @@ export default function OutfitDetailsScreen() {
 
         <View className="gap-2">
           <Text variant="caption">OUTFIT</Text>
-          <Text variant="title">{outfit.name ?? "Recommended outfit"}</Text>
+          <View className="flex-row items-center gap-2">
+            <Text variant="title" className="flex-1">
+              {outfit.name ?? "Recommended outfit"}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Rename outfit"
+              onPress={openRename}
+              className="h-9 w-9 items-center justify-center rounded-full active:opacity-70"
+            >
+              <Pencil size={18} color={colors.mutedForeground} />
+            </Pressable>
+          </View>
           {live ? (
             <Text className="text-muted-foreground">
               {Math.round(live.total * 100)}% match for {targetOccasion}
@@ -310,6 +338,21 @@ export default function OutfitDetailsScreen() {
             ))}
           </View>
         )}
+      </Sheet>
+
+      <Sheet visible={renaming} onClose={() => setRenaming(false)} title="Rename outfit">
+        <View className="gap-4">
+          <Input
+            value={nameDraft}
+            onChangeText={setNameDraft}
+            placeholder="Outfit name"
+            maxLength={80}
+            autoFocus
+            returnKeyType="done"
+            onSubmitEditing={saveName}
+          />
+          <Button block label="Save name" loading={renameOutfit.isPending} onPress={saveName} />
+        </View>
       </Sheet>
     </Screen>
   );

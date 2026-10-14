@@ -23,6 +23,8 @@ export interface OutfitsRepository {
   create(input: NewOutfitInput): Promise<OutfitWithItems>;
   getById(id: string): Promise<OutfitWithItems | null>;
   list(filter?: OutfitFilter): Promise<OutfitWithItems[]>;
+  /** Renames an outfit; `null` clears the name (falls back to a default label). */
+  rename(id: string, name: string | null): Promise<void>;
   setFavorite(id: string, favorite: boolean): Promise<void>;
   setExplanation(id: string, explanation: OutfitExplanation | null): Promise<void>;
   /** Replaces the outfit's garments (used by swap / builder edit). */
@@ -139,6 +141,13 @@ export function createOutfitsRepository(context: RepositoryContext): OutfitsRepo
     create,
     getById,
     list,
+    rename: async (id, name) => {
+      await db.runAsync("UPDATE outfits SET name = ?, updated_at = ? WHERE id = ?", [
+        name,
+        now(),
+        id,
+      ]);
+    },
     setFavorite: async (id, favorite) => {
       await db.runAsync("UPDATE outfits SET is_favorite = ?, updated_at = ? WHERE id = ?", [
         favorite ? 1 : 0,

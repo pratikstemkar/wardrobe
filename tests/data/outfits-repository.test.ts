@@ -95,6 +95,20 @@ describe("outfits repository", () => {
     expect(recommended.id).not.toBe(custom.id);
   });
 
+  it("renames an outfit and can clear the name", async () => {
+    const { top } = await seedWardrobe(db);
+    const outfit = await db.repositories.outfits.create({
+      name: "Old name",
+      items: [{ itemId: top.id, role: "top" }],
+    });
+
+    await db.repositories.outfits.rename(outfit.id, "Evening look");
+    expect((await db.repositories.outfits.getById(outfit.id))?.name).toBe("Evening look");
+
+    await db.repositories.outfits.rename(outfit.id, null);
+    expect((await db.repositories.outfits.getById(outfit.id))?.name).toBeNull();
+  });
+
   it("round-trips an explanation snapshot", async () => {
     const { top } = await seedWardrobe(db);
     const outfit = await db.repositories.outfits.create({
