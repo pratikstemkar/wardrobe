@@ -37,6 +37,17 @@ export function useSaveOutfit() {
   });
 }
 
+export function useRenameOutfit() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string | null }) =>
+      repositories.outfits.rename(id, name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: outfitKeys.all }),
+  });
+}
+
 export function useSetOutfitFavorite() {
   const repositories = useRepositories();
   const queryClient = useQueryClient();
