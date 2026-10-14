@@ -222,6 +222,13 @@ Favourites (done)
 - [x] Today distinguishes **generated** suggestions ("Generated for you") from a
       separate **Saved outfits** section, with a "View all" link to `/outfits`
 
+Notes
+- `APP_QUERY_DEFAULTS` (`src/data/query-client.ts`) uses `staleTime: 0`. A
+  non-zero stale time combined with the hooks' `initialData` seeds meant
+  DB-backed screens (My outfits, History, Preferences, wear counts) rendered
+  their empty/default seed on a fresh launch and only refreshed after an
+  unrelated mutation invalidated the query. Guarded by `tests/app/use-outfits`.
+
 Builder (done)
 - [x] `/outfit/builder` (modal) — pick per role via a bottom sheet, switch
       between a top+bottom and a one-piece base, add up to two accessories
@@ -288,7 +295,7 @@ Done
       APK on a GitHub Release); first release tagged `v0.0.1`
 - [x] `app.json` basics (name, slug, icons, versionCode, permissions) + version
       label shown in Profile
-- [x] Full suite green via `bun run test` (362 tests, 52 suites); `tsc --noEmit`
+- [x] Full suite green via `bun run test` (365 tests, 53 suites); `tsc --noEmit`
       and `expo lint` clean
 
 Remaining
