@@ -10,6 +10,7 @@ const EXPECTED_TABLES = [
   "outfit_history",
   "outfit_items",
   "outfits",
+  "shopping_items",
 ];
 
 const EXPECTED_INDEXES = [
@@ -20,19 +21,21 @@ const EXPECTED_INDEXES = [
   "idx_items_color",
   "idx_items_status",
   "idx_outfit_items_item",
+  "idx_shopping_category",
+  "idx_shopping_status",
   "uq_outfit_single_role",
 ];
 
 describe("database migrations", () => {
-  it("migrates a fresh database to version 1", async () => {
+  it("migrates a fresh database to the latest version", async () => {
     const db = await createTestDatabase({ migrate: false });
 
     expect(await getSchemaVersion(db.executor)).toBe(0);
 
     const version = await db.migrate();
 
-    expect(version).toBe(1);
-    expect(await getSchemaVersion(db.executor)).toBe(1);
+    expect(version).toBe(2);
+    expect(await getSchemaVersion(db.executor)).toBe(2);
   });
 
   it("creates every expected table", async () => {
@@ -58,8 +61,8 @@ describe("database migrations", () => {
   it("is idempotent when run again", async () => {
     const db = await createTestDatabase();
 
-    expect(await db.migrate()).toBe(1);
-    expect(await getSchemaVersion(db.executor)).toBe(1);
+    expect(await db.migrate()).toBe(2);
+    expect(await getSchemaVersion(db.executor)).toBe(2);
   });
 
   it("rejects a formality outside 0–4", async () => {

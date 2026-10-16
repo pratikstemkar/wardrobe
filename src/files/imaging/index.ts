@@ -1,4 +1,5 @@
 export * from "./base64";
+export * from "./colors";
 export * from "./coordinates";
 export * from "./mask";
 export * from "./png";

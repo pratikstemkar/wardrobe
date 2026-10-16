@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { CalendarDays, History, Plus, Shirt, User } from "lucide-react-native";
+import { CalendarDays, Plus, Shirt, ShoppingBag, User } from "lucide-react-native";
 
 import { AppTabBar } from "@/ui/app-tab-bar";
 
@@ -33,10 +33,10 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="history"
+        name="shop"
         options={{
-          title: "History",
-          tabBarIcon: ({ color, size }) => <History color={color} size={size} />,
+          title: "Shop",
+          tabBarIcon: ({ color, size }) => <ShoppingBag color={color} size={size} />,
         }}
       />
       <Tabs.Screen

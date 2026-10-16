@@ -61,6 +61,16 @@ export type ItemStatus = (typeof ITEM_STATUSES)[number];
 export const OUTFIT_SOURCES = ["recommended", "custom"] as const;
 export type OutfitSource = (typeof OUTFIT_SOURCES)[number];
 
+/** Shopping-list lifecycle and metadata (DATA_MODEL §shopping). */
+export const SHOPPING_STATUSES = ["to_buy", "bought", "skipped"] as const;
+export type ShoppingStatus = (typeof SHOPPING_STATUSES)[number];
+
+export const SHOPPING_PRIORITIES = ["low", "medium", "high"] as const;
+export type ShoppingPriority = (typeof SHOPPING_PRIORITIES)[number];
+
+export const SHOPPING_SOURCES = ["manual", "gap"] as const;
+export type ShoppingSource = (typeof SHOPPING_SOURCES)[number];
+
 export const FEEDBACK_SIGNALS = [
   "like",
   "dislike",
@@ -91,6 +101,9 @@ export const fitSchema = z.enum(FITS);
 export const itemStatusSchema = z.enum(ITEM_STATUSES);
 export const outfitSourceSchema = z.enum(OUTFIT_SOURCES);
 export const feedbackSignalSchema = z.enum(FEEDBACK_SIGNALS);
+export const shoppingStatusSchema = z.enum(SHOPPING_STATUSES);
+export const shoppingPrioritySchema = z.enum(SHOPPING_PRIORITIES);
+export const shoppingSourceSchema = z.enum(SHOPPING_SOURCES);
 
 export const formalitySchema = z
   .number()

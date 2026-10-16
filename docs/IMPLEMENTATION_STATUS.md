@@ -2,10 +2,11 @@
 
 > Tracker. Legend: ⚪ not started · 🟡 in progress · 🟢 done · 🔴 blocked · 🔵 deferred
 >
-> Updated: 2026-10-14 — **Phases 0–6 complete** (foundation, data layer, wardrobe
+> Updated: 2026-10-16 — **Phases 0–6 complete** (foundation, data layer, wardrobe
 > CRUD, recommendation engine, Today + outfit details, History, Favourites and the
-> outfit builder), plus the post-phase enhancements (image editor, colour schemes),
-> all of **Phase 7** (preferences) and **Phase 8** (backup & restore).
+> outfit builder), plus the post-phase enhancements (image editor, colour schemes,
+> **shopping list, gap analysis & in-store check**), all of **Phase 7**
+> (preferences) and **Phase 8** (backup & restore).
 > **Remaining:** **Phase 10** (QA & release prep). Phase 9 (on-device AI) is
 > deferred post-MVP.
 
@@ -24,6 +25,7 @@
 | 8 | Backup & restore | 🟢 done | M | 2 |
 | 9 | On-device AI — deferred post-MVP | 🔵 deferred | L | resume later |
 | 10 | QA & release prep | 🟡 partial | M | 1–8 |
+| 11 | Shopping list, gap analysis & in-store check | 🟢 done | L | 3, 4 |
 
 ## Phase 0 — Repository inspection & planning 🟢
 
@@ -359,6 +361,38 @@ Notes / deviations
 - [x] Theme picker (grid of palette previews) in Settings; the choice persists in
       `app_settings` (`theme.palette`)
 - [x] Tests: palette integrity (all tokens, valid hex, unique ids) and the picker
+
+### Shopping list, gap analysis & in-store check 🟢 (after Phase 8)
+
+- [x] Schema v2 (`0002-shopping`) + `shopping_items` repository, zod row schema,
+      mapper and hooks; included in backup export/import (optional on old archives)
+- [x] `src/core/gaps` — pure, deterministic wardrobe gap analysis: missing
+      categories, occasion coverage, season coverage and colour-leverage
+      suggestions, each explained and de-duplicated against the active list
+- [x] `src/core/shopping` — candidate verdict (versatility, matching pieces,
+      duplicate detection, preference warnings) with no engine dependency
+- [x] Photo colour detection: `dominantColors` (bucketed histogram → nearest
+      palette colour, ignores transparent/near-white background) + the
+      `expo-image-manipulator` adapter; manual colour picking as the fallback
+- [x] Shop tab (replaces History, which moves to Profile): budget summary
+      (planned vs spent), gap suggestions with one-tap "Add to list", to-buy /
+      bought / skipped lists and a purchase sheet that captures the paid price
+- [x] `/shop/item` (manual add & edit) and `/shop/in-store` (photo or manual →
+      verdict card with versatility, "pairs with" thumbnails, unlocked outfits
+      previewed by the real engine, duplicates and a $/outfit estimate)
+- [x] Tab shell is now Today · Wardrobe · Add · **Shop** · Profile; History is a
+      Profile entry (`/history`)
+- [x] Tests: gap rules, candidate verdict, colour extraction, shopping
+      repository, migrations/backup updates and component tests for the row,
+      suggestion card and form (405 tests, 61 suites)
+
+Notes / deviations
+- The in-store photo is only used to detect colours — it is not stored, so the
+  shopping table has no image column and the orphan sweep is unaffected.
+- Currency is a neutral `$` with no locale setting yet; "Add photo & save to
+  wardrobe" on a bought item opens the Add tab (the photo still comes from the
+  camera/editor there), so `shopping_items.item_id` is reserved for a future
+  one-tap conversion.
 
 ## MVP gate
 

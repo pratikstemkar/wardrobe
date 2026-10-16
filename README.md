@@ -14,7 +14,8 @@ functional in airplane mode.
 > background-removal editor), wardrobe CRUD with photo capture, the deterministic
 > offline recommendation engine, Today + outfit details, History, the outfit
 > builder, Favourites, Preferences and validated ZIP backup & restore, plus
-> multi-palette colour schemes. Remaining: final QA (Phase 10).
+> multi-palette colour schemes and a **shopping list with wardrobe gap analysis
+> and an in-store "should I buy this?" check**. Remaining: final QA (Phase 10).
 > See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
 
 ## Stack
@@ -53,6 +54,28 @@ same outfits:
   rules only when the wardrobe cannot supply more.
 - **Explanations** — human-readable reasons generated from the actual scoring
   factors (no LLM), e.g. "Navy and beige work well together."
+
+## Shopping & gap analysis
+
+The Shop tab answers two questions: *what's missing from my wardrobe?* and
+*should I buy this piece in front of me?*
+
+- **Gap analysis** (`src/core/gaps`, pure and deterministic) reads the available
+  items, the user's common occasions and the current season and returns explained
+  suggestions — missing categories, occasions or seasons nothing covers, and
+  palette colours that would pair broadly but aren't owned yet. Each suggestion
+  can be added to the list in one tap and is de-duplicated against what's planned.
+- **The shopping list** is its own schema (`shopping_items`, migration
+  `0002-shopping`) with priority, an estimated price and a paid price, so the tab
+  shows planned vs spent. Entries move through to-buy → bought → skipped.
+- **In-store check** (`/shop/in-store`) — snap a garment and its dominant colours
+  are auto-detected (or pick them manually), then a verdict is computed: how many
+  of your pieces it coordinates with, a duplicate warning, the outfits it would
+  unlock (previewed by the real engine) and a rough $/outfit.
+
+Photo colour extraction lives in `src/files/imaging/colors.ts` (bucketed
+histogram → nearest palette colour, ignoring transparent and near-white
+backgrounds); the photo itself is not stored.
 
 ## Offline data
 
@@ -115,11 +138,11 @@ Routes live in `src/app/`; all other code lives outside it.
 ```
 src/
 ├── app/        # Expo Router screens (thin — no business logic)
-├── core/       # PURE TypeScript: types, colour rules, recommendation engine
+├── core/       # PURE TypeScript: types, colour rules, engine, gap analysis
 ├── data/       # SQLite adapter, migrations, repositories, settings, hooks
-├── files/      # Image lifecycle + imaging core (crop / background removal)
+├── files/      # Image lifecycle + imaging core (crop / background removal / colour)
 ├── backup/     # ZIP export / import
-├── features/   # Feature modules (wardrobe, add, item, today, outfit, history…)
+├── features/   # Feature modules (wardrobe, add, item, today, outfit, history, shopping…)
 ├── ui/         # Design-system components
 ├── theme/      # Design tokens + theme provider
 └── lib/        # Small shared utilities

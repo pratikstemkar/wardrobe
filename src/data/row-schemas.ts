@@ -11,6 +11,9 @@ import {
   patternSchema,
   seasonSchema,
   feedbackSignalSchema,
+  shoppingPrioritySchema,
+  shoppingSourceSchema,
+  shoppingStatusSchema,
 } from "@/core/types/enums";
 import { outfitExplanationSchema } from "@/core/types/outfit";
 import { historySnapshotItemSchema } from "@/core/types/history";
@@ -127,3 +130,26 @@ export const settingRowSchema = z.object({
   updated_at: z.string(),
 });
 export type SettingRow = z.infer<typeof settingRowSchema>;
+
+export const shoppingItemRowSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  category: categorySchema,
+  colors: jsonArrayOf(colorIdSchema),
+  pattern: patternSchema.nullable(),
+  formality: z.number().int().nullable(),
+  seasons: jsonArrayOf(seasonSchema),
+  occasions: jsonArrayOf(occasionSchema),
+  priority: shoppingPrioritySchema,
+  price_estimate: z.number().nullable(),
+  price_paid: z.number().nullable(),
+  status: shoppingStatusSchema,
+  source: shoppingSourceSchema,
+  reason: z.string().nullable(),
+  notes: z.string().nullable(),
+  item_id: z.string().nullable(),
+  bought_at: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type ShoppingItemRow = z.infer<typeof shoppingItemRowSchema>;

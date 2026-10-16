@@ -8,6 +8,7 @@ import {
   outfitItemRowSchema,
   outfitRowSchema,
   settingRowSchema,
+  shoppingItemRowSchema,
 } from "../row-schemas";
 import type { SqliteValue } from "../sql";
 import type { RepositoryContext } from "./types";
@@ -23,6 +24,7 @@ export interface BackupDump {
   feedback: BackupRow[];
   weights: BackupRow[];
   settings: BackupRow[];
+  shopping: BackupRow[];
 }
 
 export type BackupTable = keyof BackupDump;
@@ -57,6 +59,7 @@ interface TableSpec {
 /** Order matters: parents before children for inserts, reverse for deletes. */
 const TABLE_ORDER: readonly BackupTable[] = [
   "items",
+  "shopping",
   "outfits",
   "outfitItems",
   "history",
@@ -120,6 +123,31 @@ const TABLES: Record<BackupTable, TableSpec> = {
     table: "app_settings",
     columns: ["key", "value", "updated_at"],
     schema: settingRowSchema,
+  },
+  shopping: {
+    table: "shopping_items",
+    columns: [
+      "id",
+      "name",
+      "category",
+      "colors",
+      "pattern",
+      "formality",
+      "seasons",
+      "occasions",
+      "priority",
+      "price_estimate",
+      "price_paid",
+      "status",
+      "source",
+      "reason",
+      "notes",
+      "item_id",
+      "bought_at",
+      "created_at",
+      "updated_at",
+    ],
+    schema: shoppingItemRowSchema,
   },
 };
 

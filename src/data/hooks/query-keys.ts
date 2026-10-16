@@ -1,6 +1,7 @@
 import type { ItemFilter } from "@/core/types/clothing";
 import type { OutfitSource } from "@/core/types/enums";
 import type { HistoryFilter } from "@/core/types/history";
+import type { ShoppingFilter } from "@/core/types/shopping";
 
 /** Query keys for the local wardrobe data (all state lives on the device). */
 export const itemKeys = {
@@ -50,4 +51,13 @@ export const recommendationKeys = {
   all: ["recommendations"] as const,
   for: (seed: string, occasion: string) =>
     [...recommendationKeys.all, seed, occasion] as const,
+};
+
+/** Shopping-list entries (wish list + purchases). */
+export const shoppingKeys = {
+  all: ["shopping"] as const,
+  lists: () => [...shoppingKeys.all, "list"] as const,
+  list: (filter?: ShoppingFilter) => [...shoppingKeys.lists(), filter ?? null] as const,
+  details: () => [...shoppingKeys.all, "detail"] as const,
+  detail: (id: string) => [...shoppingKeys.details(), id] as const,
 };
