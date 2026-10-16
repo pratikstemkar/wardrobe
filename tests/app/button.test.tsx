@@ -44,4 +44,15 @@ describe("Button", () => {
     const { queryByText } = await render(<Button label="Save" loading />);
     expect(queryByText("Save")).toBeNull();
   });
+
+  it("centres the label and lets the button grow instead of clipping it", async () => {
+    // A long label must wrap inside a taller button rather than being clipped
+    // by a fixed height (which left only the first word visible).
+    const { getByRole, getByText } = await render(<Button size="sm" label="Wear today" />);
+
+    const classes = getByRole("button").props.className.split(" ");
+    expect(classes).toContain("min-h-9");
+    expect(classes).not.toContain("h-9");
+    expect(getByText("Wear today").props.className).toContain("text-center");
+  });
 });

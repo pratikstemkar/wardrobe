@@ -8,7 +8,7 @@ import { useTheme } from "@/theme";
 import { Text } from "./text";
 
 const buttonVariants = cva(
-  "flex-row items-center justify-center gap-2 rounded-md active:opacity-80",
+  "flex-row items-center justify-center gap-2 rounded-md py-2 active:opacity-80",
   {
     variants: {
       variant: {
@@ -19,9 +19,9 @@ const buttonVariants = cva(
         destructive: "bg-destructive",
       },
       size: {
-        sm: "h-9 px-3",
-        md: "h-12 px-5",
-        lg: "h-14 px-6",
+        sm: "min-h-9 px-3",
+        md: "min-h-12 px-5",
+        lg: "min-h-14 px-6",
       },
     },
     defaultVariants: {
@@ -105,7 +105,9 @@ export function Button({
         <>
           {icon}
           {children ?? (
-            <Text className={cn(labelVariants({ variant, size }))}>{label}</Text>
+            <Text className={cn(labelVariants({ variant, size }), "text-center")}>
+              {label}
+            </Text>
           )}
         </>
       )}
