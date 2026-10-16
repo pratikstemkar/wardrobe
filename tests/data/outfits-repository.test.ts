@@ -95,6 +95,17 @@ describe("outfits repository", () => {
     expect(recommended.id).not.toBe(custom.id);
   });
 
+  it("lists non-empty outfit names", async () => {
+    const { top } = await seedWardrobe(db);
+    await db.repositories.outfits.create({
+      name: "Casual look 1",
+      items: [{ itemId: top.id, role: "top" }],
+    });
+    await db.repositories.outfits.create({ items: [{ itemId: top.id, role: "top" }] });
+
+    expect(await db.repositories.outfits.listNames()).toEqual(["Casual look 1"]);
+  });
+
   it("renames an outfit and can clear the name", async () => {
     const { top } = await seedWardrobe(db);
     const outfit = await db.repositories.outfits.create({

@@ -31,6 +31,8 @@ export interface OutfitsRepository {
   replaceItems(id: string, items: OutfitItemRef[]): Promise<void>;
   /** How many saved outfits include this item (delete-impact warning). */
   countUsingItem(itemId: string): Promise<number>;
+  /** Names of every named outfit (used to auto-number default names). */
+  listNames(): Promise<string[]>;
   /** Total saved outfits, optionally only favourites (profile stats). */
   count(filter?: { favoriteOnly?: boolean }): Promise<number>;
   /** Finds an outfit whose garment set matches exactly (used to de-duplicate). */
@@ -180,6 +182,14 @@ export function createOutfitsRepository(context: RepositoryContext): OutfitsRepo
         [itemId],
       );
       return Number(row?.count ?? 0);
+    },
+    listNames: async () => {
+      const rows = await db.getAllAsync<{ name: string | null }>(
+        "SELECT name FROM outfits WHERE name IS NOT NULL AND trim(name) <> ''",
+      );
+      return rows
+        .map((row) => row.name)
+        .filter((name): name is string => name !== null);
     },
     count: async (filter) => {
       const where = filter?.favoriteOnly ? " WHERE is_favorite = 1" : "";

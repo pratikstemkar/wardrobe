@@ -169,6 +169,8 @@ Notes / deviations
 Tasks
 - [x] Today: 3 recommendations seeded by (date, wardrobe hash, nonce),
       regenerate, occasion selector, save / mark worn
+- [x] Default outfit names are auto-numbered per base (e.g. "Casual look 1",
+      "Casual look 2") via `nextOutfitName`, for both Today saves and the builder
 - [x] Outfit details: garment list, full explanation, favourite, like/dislike,
       rename, swap-item with live re-score
 - [x] Per-day plan persisted in `app_settings` (`today.plan`: date, nonce,
@@ -295,7 +297,7 @@ Done
       APK on a GitHub Release); first release tagged `v0.0.1`
 - [x] `app.json` basics (name, slug, icons, versionCode, permissions) + version
       label shown in Profile
-- [x] Full suite green via `bun run test` (365 tests, 53 suites); `tsc --noEmit`
+- [x] Full suite green via `bun run test` (374 tests, 54 suites); `tsc --noEmit`
       and `expo lint` clean
 
 Remaining

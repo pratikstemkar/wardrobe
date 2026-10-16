@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { resolveSeason } from "@/core/engine/season";
 import type { Recommendation } from "@/core/engine/types";
 import { LEARNING_STEP, outfitWeightKeys } from "@/core/learning";
+import { nextOutfitName } from "@/core/outfit-naming";
 import type { Occasion } from "@/core/types/enums";
 import { OCCASION_LABELS } from "@/core/types/labels";
 import type { OutfitWithItems } from "@/core/types/outfit";
@@ -70,8 +71,13 @@ export function useTodayActions(): TodayActions {
       const existing = await repositories.outfits.findByItemIds(itemIds, "recommended");
       if (existing) return existing;
 
+      const name = nextOutfitName(
+        `${OCCASION_LABELS[occasion]} look`,
+        await repositories.outfits.listNames(),
+      );
+
       return repositories.outfits.create({
-        name: `${OCCASION_LABELS[occasion]} look`,
+        name,
         source: "recommended",
         explanation: {
           total: recommendation.score,

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { nextOutfitName } from "@/core/outfit-naming";
 import type {
   NewOutfitInput,
   OutfitExplanation,
@@ -27,12 +28,27 @@ export function useOutfits(filter?: { source?: "recommended" | "custom"; favorit
   });
 }
 
+export interface SaveOutfitVariables {
+  input: NewOutfitInput;
+  /** Base for the generated name when `input.name` is blank (e.g. "Casual look"). */
+  nameBase?: string;
+}
+
 export function useSaveOutfit() {
   const repositories = useRepositories();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: NewOutfitInput) => repositories.outfits.create(input),
+    mutationFn: async ({ input, nameBase }: SaveOutfitVariables) => {
+      const provided = input.name?.trim();
+      const name =
+        provided && provided.length > 0
+          ? provided
+          : nameBase
+            ? nextOutfitName(nameBase, await repositories.outfits.listNames())
+            : null;
+      return repositories.outfits.create({ ...input, name });
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: outfitKeys.all }),
   });
 }
