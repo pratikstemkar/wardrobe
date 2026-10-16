@@ -122,11 +122,12 @@ describe("OutfitBuilderScreen", () => {
     await fireEvent.press(getByText("Save outfit"));
 
     expect(mockSave).toHaveBeenCalledTimes(1);
-    const input = mockSave.mock.calls[0][0];
-    expect(input).toEqual(
+    const variables = mockSave.mock.calls[0][0];
+    expect(variables.nameBase).toBe("Casual look");
+    expect(variables.input).toEqual(
       expect.objectContaining({ source: "custom", explanation: expect.any(Object) }),
     );
-    expect(input.items).toHaveLength(3);
+    expect(variables.input.items).toHaveLength(3);
     expect(mockReplace).toHaveBeenCalledWith(
       expect.objectContaining({ params: { id: "new-outfit" } }),
     );

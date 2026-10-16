@@ -82,7 +82,7 @@ describe("today actions (integration with the repositories)", () => {
 
     const saved = await db.repositories.outfits.list({ source: "recommended" });
     expect(saved).toHaveLength(1);
-    expect(saved[0].name).toBe("Work look");
+    expect(saved[0].name).toBe("Work look 1");
     expect(saved[0].items).toHaveLength(3);
     expect(saved[0].explanation?.context?.occasion).toBe("work");
 
@@ -91,6 +91,23 @@ describe("today actions (integration with the repositories)", () => {
       await result.current.saveRecommendation(recommendation, "work");
     });
     expect(await db.repositories.outfits.list({ source: "recommended" })).toHaveLength(1);
+  });
+
+  it("numbers repeated default names", async () => {
+    const db = await createTestDatabase();
+    const items = await seedOutfitItems(db);
+
+    const { result } = await renderHook(() => useTodayActions(), {
+      wrapper: createWrapper(db.repositories),
+    });
+
+    await act(async () => {
+      await result.current.saveRecommendation(recommendationFrom(items), "casual");
+      await result.current.saveRecommendation(recommendationFrom(items.slice(0, 2)), "casual");
+    });
+
+    const names = (await db.repositories.outfits.list()).map((outfit) => outfit.name).sort();
+    expect(names).toEqual(["Casual look 1", "Casual look 2"]);
   });
 
   it("records a wear with a snapshot, feedback and learned weights", async () => {

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react-native";
+import { act, renderHook, waitFor } from "@testing-library/react-native";
 
 import { SETTINGS_KEYS } from "@/core/types/settings";
-import { useOutfits, useRecentHistory, useStylePreferences } from "@/data/hooks";
+import { useOutfits, useRecentHistory, useSaveOutfit, useStylePreferences } from "@/data/hooks";
 import { RepositoriesProvider } from "@/data/provider";
 import { createAppQueryClient } from "@/data/query-client";
 import type { Repositories } from "@/data/repositories";
@@ -89,5 +89,33 @@ describe("local data hooks load on the first mount", () => {
     });
 
     await waitFor(() => expect(result.current.data?.preferredColors).toEqual(["navy"]));
+  });
+
+  it("numbers default outfit names per base and keeps explicit ones", async () => {
+    const db = await createTestDatabase();
+    const top = await seedPiece(db);
+    const { result } = await renderHook(() => useSaveOutfit(), {
+      wrapper: createWrapper(db.repositories),
+    });
+
+    const save = (name: string | null, nameBase: string) =>
+      result.current.mutateAsync({
+        input: { name, source: "custom", items: [{ itemId: top.id, role: "top" }] },
+        nameBase,
+      });
+
+    await act(async () => {
+      await save(null, "Casual look");
+      await save(null, "Casual look");
+      await save("Party fit", "Casual look");
+      await save(null, "Work look");
+    });
+
+    expect((await db.repositories.outfits.listNames()).sort()).toEqual([
+      "Casual look 1",
+      "Casual look 2",
+      "Party fit",
+      "Work look 1",
+    ]);
   });
 });

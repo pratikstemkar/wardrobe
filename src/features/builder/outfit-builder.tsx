@@ -78,7 +78,7 @@ export function OutfitBuilder() {
     const seasonValue = resolveSeason(todayLocal(), season.data);
 
     const input: NewOutfitInput = {
-      name: trimmed.length > 0 ? trimmed : `${OCCASION_LABELS[occasion]} look`,
+      name: trimmed.length > 0 ? trimmed : null,
       source: "custom",
       explanation: builder.score
         ? {
@@ -91,7 +91,10 @@ export function OutfitBuilder() {
     };
 
     try {
-      const created = await saveOutfit.mutateAsync(input);
+      const created = await saveOutfit.mutateAsync({
+        input,
+        nameBase: `${OCCASION_LABELS[occasion]} look`,
+      });
       router.replace({ pathname: "/outfit/[id]", params: { id: created.id } });
     } catch {
       setError("Could not save this outfit. Please try again.");
