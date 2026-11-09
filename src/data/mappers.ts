@@ -2,6 +2,7 @@ import type { ClothingItem } from "@/core/types/clothing";
 import type { OutfitFeedback, LearnedWeight } from "@/core/types/feedback";
 import type { OutfitHistoryEntry, HistorySnapshotItem } from "@/core/types/history";
 import type { Outfit, OutfitItemRef } from "@/core/types/outfit";
+import type { ShoppingItem } from "@/core/types/shopping";
 
 import {
   clothingItemRowSchema,
@@ -10,12 +11,14 @@ import {
   outfitHistoryRowSchema,
   outfitItemRowSchema,
   outfitRowSchema,
+  shoppingItemRowSchema,
   type ClothingItemRow,
   type LearnedWeightRow,
   type OutfitFeedbackRow,
   type OutfitHistoryRow,
   type OutfitItemRow,
   type OutfitRow,
+  type ShoppingItemRow,
 } from "./row-schemas";
 
 /**
@@ -96,6 +99,31 @@ export function rowToLearnedWeight(row: unknown): LearnedWeight {
     key: parsed.key,
     weight: parsed.weight,
     evidenceCount: parsed.evidence_count,
+    updatedAt: parsed.updated_at,
+  };
+}
+
+export function rowToShoppingItem(row: unknown): ShoppingItem {
+  const parsed: ShoppingItemRow = shoppingItemRowSchema.parse(row);
+  return {
+    id: parsed.id,
+    name: parsed.name,
+    category: parsed.category,
+    colors: parsed.colors,
+    pattern: parsed.pattern,
+    formality: parsed.formality,
+    seasons: parsed.seasons,
+    occasions: parsed.occasions,
+    priority: parsed.priority,
+    priceEstimate: parsed.price_estimate,
+    pricePaid: parsed.price_paid,
+    status: parsed.status,
+    source: parsed.source,
+    reason: parsed.reason,
+    notes: parsed.notes,
+    itemId: parsed.item_id,
+    boughtAt: parsed.bought_at,
+    createdAt: parsed.created_at,
     updatedAt: parsed.updated_at,
   };
 }

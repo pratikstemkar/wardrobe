@@ -31,6 +31,12 @@ async function seed(db: TestDatabase) {
   await db.repositories.feedback.record({ outfitId: outfit.id, signal: "like" });
   await db.repositories.weights.set("item:top", 0.4, 2);
   await db.repositories.settings.set("theme.mode", "dark");
+  await db.repositories.shopping.create({
+    name: "White tee",
+    category: "top",
+    colors: ["white"],
+    priceEstimate: 20,
+  });
 
   return { top, shoes, outfit };
 }
@@ -54,6 +60,7 @@ describe("backup repository", () => {
     expect(dump.feedback).toHaveLength(1);
     expect(dump.weights).toHaveLength(1);
     expect(dump.settings.length).toBeGreaterThanOrEqual(1);
+    expect(dump.shopping).toHaveLength(1);
   });
 
   it("restores a dump with replace", async () => {
@@ -73,6 +80,7 @@ describe("backup repository", () => {
     expect(report.skipped.items).toBe(0);
     expect(await db.repositories.items.list()).toHaveLength(2);
     expect(await db.repositories.history.list()).toHaveLength(1);
+    expect(await db.repositories.shopping.list()).toHaveLength(1);
     expect(await db.repositories.weights.get("item:top")).toBeCloseTo(0.4);
     expect(await db.repositories.settings.get("theme.mode")).toBe("dark");
   });
@@ -113,6 +121,7 @@ describe("backup repository", () => {
     expect(await db.repositories.history.list()).toHaveLength(0);
     expect(await db.repositories.feedback.listSince("1970-01-01")).toHaveLength(0);
     expect(await db.repositories.weights.getAll()).toHaveLength(0);
+    expect(await db.repositories.shopping.list()).toHaveLength(0);
     expect(await db.repositories.settings.all()).toEqual({});
   });
 });

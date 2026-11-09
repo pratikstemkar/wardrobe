@@ -6,6 +6,7 @@ import { createHistoryRepository, type HistoryRepository } from "./history";
 import { createItemsRepository, type ItemsRepository } from "./items";
 import { createOutfitsRepository, type OutfitsRepository } from "./outfits";
 import { createSettingsRepository, type SettingsRepository } from "./settings";
+import { createShoppingRepository, type MarkBoughtOptions, type ShoppingRepository } from "./shopping";
 import type { RepositoryContext } from "./types";
 import { createWeightsRepository, type WeightsRepository } from "./weights";
 
@@ -16,6 +17,7 @@ export interface Repositories {
   feedback: FeedbackRepository;
   weights: WeightsRepository;
   settings: SettingsRepository;
+  shopping: ShoppingRepository;
   backup: BackupRepository;
 }
 
@@ -45,6 +47,7 @@ export function createRepositories(options: CreateRepositoriesOptions): Reposito
     feedback: createFeedbackRepository(context),
     weights: createWeightsRepository(context),
     settings: createSettingsRepository(context),
+    shopping: createShoppingRepository(context),
     backup: createBackupRepository(context),
   };
 }
@@ -62,5 +65,7 @@ export type {
   ItemsRepository,
   OutfitsRepository,
   SettingsRepository,
+  ShoppingRepository,
+  MarkBoughtOptions,
   WeightsRepository,
 };

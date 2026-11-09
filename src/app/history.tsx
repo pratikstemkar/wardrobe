@@ -18,11 +18,11 @@ import { useTheme } from "@/theme";
 import {
   Button,
   Card,
+  DetailHeader,
   Dialog,
   EmptyState,
   OptionChips,
   Screen,
-  ScreenHeader,
   Skeleton,
   Text,
 } from "@/ui";
@@ -87,10 +87,10 @@ export default function HistoryScreen() {
 
   const header = (
     <View className="gap-4 pb-2">
-      <ScreenHeader
-        caption="HISTORY"
-        title="Outfits worn"
-        description="A log of what you actually wore, so recommendations can avoid repeats."
+      <DetailHeader
+        title="History"
+        subtitle="Every outfit you've worn"
+        onBack={() => router.back()}
       />
 
       {entries.length > 0 ? (
@@ -158,8 +158,8 @@ export default function HistoryScreen() {
   );
 
   return (
-    <Screen scroll={false}>
-      <View className="flex-1 pt-4">
+    <Screen scroll={false} bottomSpace="safe-area">
+      <View className="flex-1 pt-2">
         {historyQuery.isLoading ? (
           <View className="gap-4">
             {header}

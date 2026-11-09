@@ -48,6 +48,7 @@ function sampleDump(): BackupDump {
     feedback: [],
     weights: [],
     settings: [{ key: "theme.mode", value: '"dark"', updated_at: "2026-01-01T00:00:00.000Z" }],
+    shopping: [],
   };
 }
 

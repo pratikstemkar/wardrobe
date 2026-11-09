@@ -17,6 +17,8 @@ export const backupDataSchema = z.object({
   feedback: z.array(backupRowSchema),
   weights: z.array(backupRowSchema),
   settings: z.array(backupRowSchema),
+  // Added in schema v2; absent in backups taken before the shopping list.
+  shopping: z.array(backupRowSchema).default([]),
 });
 
 export type BackupRowData = Record<string, SqliteValue>;
@@ -29,4 +31,5 @@ export interface BackupData {
   feedback: BackupRowData[];
   weights: BackupRowData[];
   settings: BackupRowData[];
+  shopping: BackupRowData[];
 }

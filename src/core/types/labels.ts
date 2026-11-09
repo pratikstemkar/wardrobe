@@ -6,12 +6,16 @@ import {
   OCCASIONS,
   PATTERNS,
   SEASONS,
+  SHOPPING_PRIORITIES,
+  SHOPPING_STATUSES,
   type ClothingCategory,
   type Fit,
   type ItemStatus,
   type Occasion,
   type Pattern,
   type Season,
+  type ShoppingPriority,
+  type ShoppingStatus,
 } from "./enums";
 
 /** UI vocabulary for domain enums. Pure data — reusable by the engine's explanations. */
@@ -72,6 +76,25 @@ export const STATUS_LABELS: Record<ItemStatus, string> = {
   archived: "Archived",
 };
 
+export const SHOPPING_STATUS_LABELS: Record<ShoppingStatus, string> = {
+  to_buy: "To buy",
+  bought: "Bought",
+  skipped: "Skipped",
+};
+
+export const SHOPPING_PRIORITY_LABELS: Record<ShoppingPriority, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+};
+
+/** Ordering used when sorting the shopping list (high first). */
+export const SHOPPING_PRIORITY_RANK: Record<ShoppingPriority, number> = {
+  high: 0,
+  medium: 1,
+  low: 2,
+};
+
 /** Form value for fit: allows an explicit "not set" choice. */
 export const FIT_UNSPECIFIED = "unspecified";
 export type FitFormValue = Fit | typeof FIT_UNSPECIFIED;
@@ -107,6 +130,12 @@ export const STATUS_OPTIONS: readonly LabeledOption<ItemStatus>[] = ITEM_STATUSE
   value,
   label: STATUS_LABELS[value],
 }));
+
+export const SHOPPING_STATUS_OPTIONS: readonly LabeledOption<ShoppingStatus>[] =
+  SHOPPING_STATUSES.map((value) => ({ value, label: SHOPPING_STATUS_LABELS[value] }));
+
+export const SHOPPING_PRIORITY_OPTIONS: readonly LabeledOption<ShoppingPriority>[] =
+  SHOPPING_PRIORITIES.map((value) => ({ value, label: SHOPPING_PRIORITY_LABELS[value] }));
 
 export function categoryLabel(category: ClothingCategory): string {
   return CATEGORY_LABELS[category];

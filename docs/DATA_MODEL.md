@@ -1,6 +1,6 @@
 # Wardrobe AI — Data Model
 
-> Status: implemented (schema v1). SQLite schema, relationships, migrations,
+> Status: implemented (schema v2). SQLite schema, relationships, migrations,
 > image lifecycle, and backup format. Store **image paths** in SQLite, never
 > blobs.
 
@@ -8,14 +8,19 @@
 
 ```
 clothing_items 1───∞ outfit_items ∞───1 outfits 1───∞ outfit_history
-                                        │
-                                        └───∞ outfit_feedback
+     │                                   │
+     │                                   └───∞ outfit_feedback
+     └───∞ shopping_items (optional link after purchase)
 learned_weights (standalone aggregate)   app_settings (key/value)
 ```
 
 - `outfits` are immutable-ish containers of item references plus metadata.
 - `outfit_history` is an **append-only wear log** with a denormalized snapshot
   so history stays displayable even after items/outfits change.
+- `shopping_items` is the shopping list / wish list. Deliberately lighter than
+  `clothing_items` — target colours instead of a photo, an estimate and a paid
+  price for budgeting — and it links to the wardrobe item it became after
+  purchase (`item_id`, `ON DELETE SET NULL`).
 - `learned_weights` is the derived preference store the engine reads
   (rebuildable from `outfit_feedback` events if ever corrupted).
 
@@ -112,6 +117,42 @@ CREATE TABLE app_settings (
 );
 ```
 
+### Shopping list (migration `0002-shopping`)
+
+```sql
+CREATE TABLE shopping_items (
+  id             TEXT PRIMARY KEY,                 -- uuid v4
+  name           TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  category       TEXT NOT NULL CHECK (category IN
+                 ('top','bottom','one_piece','outerwear','footwear','accessory')),
+  colors         TEXT NOT NULL DEFAULT '[]',        -- JSON array of palette ids
+  pattern        TEXT CHECK (pattern IN
+                 ('solid','striped','checked','plaid','floral','graphic','dot','other')),
+  formality      INTEGER CHECK (formality BETWEEN 0 AND 4),
+  seasons        TEXT NOT NULL DEFAULT '[]',        -- JSON array
+  occasions      TEXT NOT NULL DEFAULT '[]',        -- JSON array
+  priority       TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low','medium','high')),
+  price_estimate REAL CHECK (price_estimate IS NULL OR price_estimate >= 0),
+  price_paid     REAL CHECK (price_paid IS NULL OR price_paid >= 0),
+  status         TEXT NOT NULL DEFAULT 'to_buy' CHECK (status IN ('to_buy','bought','skipped')),
+  source         TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual','gap')),
+  reason         TEXT,                              -- gap-analysis explanation, or a note
+  notes          TEXT,
+  item_id        TEXT REFERENCES clothing_items(id) ON DELETE SET NULL,
+  bought_at      TEXT,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX idx_shopping_status   ON shopping_items(status);
+CREATE INDEX idx_shopping_category ON shopping_items(category);
+```
+
+- `source` distinguishes entries the user added from ones the gap analysis
+  suggested, so the UI can show the "why".
+- On purchase the row keeps both figures (`price_estimate`, `price_paid`) so the
+  budget summary can show planned vs spent. Deleting the wardrobe item it became
+  only nulls the link; the purchase record survives.
+
 Design notes:
 - **JSON columns** (`secondary_colors`, `seasons`, `occasions`, `snapshot_json`,
   `explanation_json`, settings values) are validated by zod schemas in
@@ -126,10 +167,10 @@ Design notes:
 ## 3. Migration strategy
 
 - `PRAGMA user_version` holds the schema version (starts at 0).
-- `src/data/migrations/0001-init.ts` holds the DDL as a TS template string
-  (Metro needs no `.sql` asset transformer); `index.ts` exports the ordered
-  list of `{ version, name, up }`. Released migrations are never edited — a
-  schema change adds a new file and bumps the version.
+- `src/data/migrations/0001-init.ts` and `0002-shopping.ts` hold the DDL as TS
+  template strings (Metro needs no `.sql` asset transformer); `index.ts` exports
+  the ordered list of `{ version, name, up }`. Released migrations are never
+  edited — a schema change adds a new file and bumps the version.
 - Runner (`src/data/migrations/runner.ts`): read `user_version` → apply pending
   migrations **inside one transaction each** → bump `user_version`. Invoked by
   `src/data/database.ts` at startup; the UI renders only after success.
@@ -141,7 +182,7 @@ Design notes:
 - Failure handling: any error rolls back that migration; app shows a recovery
   screen with a "download raw database" escape hatch (never silently wipes).
 - Tests (implemented — `tests/data/migrations.test.ts`): fresh-db migration
-  reaches version 1; every table and index exists (`sqlite_master` assertion);
+  reaches version 2; every table and index exists (`sqlite_master` assertion);
   re-running is a no-op; CHECK constraints, the single-structural-role unique
   index and FK cascades are all asserted.
 
@@ -199,16 +240,18 @@ wardrobe-backup-YYYYMMDD-HHmm.zip
 {
   "format": "wardrobe-backup",
   "formatVersion": 1,
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "appVersion": "0.1.0",
   "createdAt": "2026-10-12T00:00:00.000Z",
   "counts": { "items": 0, "outfits": 0, "history": 0 },
   "images": [{ "path": "images/<uuid>.jpg", "sha256": "…" }]
 }
 ```
-`data.json`: full dump of all tables as row arrays. JSON (not raw `.db`) so
-backups survive schema evolution: import runs versioned **data migrators**
-(`formatVersion` → current) before insert.
+`data.json`: full dump of all tables as row arrays — `items`, `shopping`,
+`outfits`, `outfitItems`, `history`, `feedback`, `weights`, `settings`. JSON (not
+raw `.db`) so backups survive schema evolution: import runs versioned **data
+migrators** (`formatVersion` → current) before insert. `shopping` is validated as
+optional, so archives taken before the shopping list (schema v2) still import.
 
 ### Export process
 1. Read all tables → `data.json`; write manifest with per-image SHA-256
