@@ -40,10 +40,8 @@ function makeProps(overrides: Partial<TabBarProps> = {}): TabBarProps {
   return {
     state: { index: 0, routes },
     descriptors,
-    navigation: {
-      emit: jest.fn(() => ({ defaultPrevented: false })),
-      navigate: jest.fn(),
-    },
+    emitter: { emit: jest.fn(() => ({ defaultPrevented: false })) },
+    navigateToTab: jest.fn(),
     insets: { top: 0, bottom: 24, left: 0, right: 0 },
     ...overrides,
   } as unknown as TabBarProps;
@@ -74,12 +72,12 @@ describe("AppTabBar", () => {
 
     await fireEvent.press(getByLabelText("Wardrobe"));
 
-    expect(props.navigation.emit).toHaveBeenCalledWith({
+    expect(props.emitter.emit).toHaveBeenCalledWith({
       type: "tabPress",
       target: "wardrobe-key",
       canPreventDefault: true,
     });
-    expect(props.navigation.navigate).toHaveBeenCalledWith("wardrobe", undefined);
+    expect(props.navigateToTab).toHaveBeenCalledWith("wardrobe-key");
   });
 
   it("does not navigate when the focused tab is pressed", async () => {
@@ -88,7 +86,7 @@ describe("AppTabBar", () => {
 
     await fireEvent.press(getByLabelText("Index"));
 
-    expect(props.navigation.navigate).not.toHaveBeenCalled();
+    expect(props.navigateToTab).not.toHaveBeenCalled();
   });
 
   it("navigates to the add route from the raised action", async () => {
@@ -97,6 +95,6 @@ describe("AppTabBar", () => {
 
     await fireEvent.press(getByLabelText("Add clothing"));
 
-    expect(props.navigation.navigate).toHaveBeenCalledWith("add", undefined);
+    expect(props.navigateToTab).toHaveBeenCalledWith("add-key");
   });
 });

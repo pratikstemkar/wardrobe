@@ -43,7 +43,7 @@ const shadow = Platform.select({
  * Icons/labels are read from each screen's `tabBarIcon` / `tabBarLabel` options,
  * so `_layout.tsx` stays the single source of truth.
  */
-export function AppTabBar({ state, descriptors, navigation, insets }: BottomTabBarProps) {
+export function AppTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const { colors } = useTheme();
   const externallyHidden = useTabBarHidden();
   const [keyboardShown, setKeyboardShown] = useState(false);
@@ -133,18 +133,18 @@ export function AppTabBar({ state, descriptors, navigation, insets }: BottomTabB
           const color = focused ? colors.primary : colors.mutedForeground;
 
           const onPress = () => {
-            const event = navigation.emit({
+            const event = emitter.emit({
               type: "tabPress",
               target: route.key,
               canPreventDefault: true,
             });
             if (!focused && !event.defaultPrevented) {
-              navigation.navigate(route.name, route.params);
+              navigateToTab(route.key);
             }
           };
 
           const onLongPress = () => {
-            navigation.emit({ type: "tabLongPress", target: route.key });
+            emitter.emit({ type: "tabLongPress", target: route.key });
           };
 
           if (route.name === ADD_ROUTE) {
