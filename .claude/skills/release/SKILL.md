@@ -88,7 +88,10 @@ gh workflow run release-android.yml -f version=X.Y.Z
 gh run list --workflow=release-android.yml --limit 1
 ```
 
-Omit `-f version=` to use the current `app.json` version.
+Omit `-f version=` to use the current `app.json` version. Add `-f publish=false`
+for a test build that is only uploaded as a workflow artifact (no release), and
+`-f architectures=armeabi-v7a,arm64-v8a,x86,x86_64` if a universal APK is
+needed (the default is arm64-v8a only).
 
 ## If the build fails
 

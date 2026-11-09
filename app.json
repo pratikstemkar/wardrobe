@@ -38,7 +38,8 @@
           "cameraPermission": "Wardrobe uses the camera to photograph clothing items."
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "./plugins/with-android-release-size"
     ],
     "experiments": {
       "typedRoutes": true

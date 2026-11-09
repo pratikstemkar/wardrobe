@@ -297,6 +297,9 @@ Done
 - [x] Release plumbing: `RELEASING.md`, release skill, `.github/workflows/ci.yml`
       (lint + typecheck + test on Bun) and `release-android.yml` (tag → signed
       APK on a GitHub Release); first release tagged `v0.0.1`
+- [x] Smaller, faster release APK: arm64-v8a only, R8 + compressed native libs
+      and R8 keep rules via `plugins/with-android-release-size.js`, Bun/Gradle
+      caching, APK size report (`scripts/apk-size.mjs`) in the job summary
 - [x] `app.json` basics (name, slug, icons, versionCode, permissions) + version
       label shown in Profile
 - [x] Full suite green via `bun run test` (374 tests, 54 suites); `tsc --noEmit`

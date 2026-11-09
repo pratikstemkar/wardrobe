@@ -127,8 +127,9 @@ device, no emulator and no network.
 
 [`.github/workflows/release-android.yml`](.github/workflows/release-android.yml)
 builds a signed Android APK and publishes it as a GitHub Release whenever a
-`vX.Y.Z` tag is pushed (or on a manual workflow run). The version is stamped into
-the build and shown in the Profile tab. See
+`vX.Y.Z` tag is pushed (or on a manual workflow run). The APK targets arm64-v8a
+and is built with R8 and compressed native libraries to keep the download small.
+The version is stamped into the build and shown in the Profile tab. See
 [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ## Project structure
