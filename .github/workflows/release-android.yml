@@ -100,6 +100,17 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
+      # Private-repo runners have ~7.7 GB RAM + 3 GB swap, and the parallel C++
+      # builds of Skia/Reanimated/worklets peak near that. Extra swap keeps a
+      # spike from getting the job OOM-killed (seen as exit 143 / "canceled").
+      - name: Add swap
+        run: |
+          sudo fallocate -l 6G /swapfile-build
+          sudo chmod 600 /swapfile-build
+          sudo mkswap /swapfile-build > /dev/null
+          sudo swapon /swapfile-build
+          free -h
+
       - name: Resolve version
         id: version
         run: |
@@ -150,7 +161,7 @@ jobs:
           ./gradlew :app:assembleRelease -PreactNativeArchitectures="$RN_ARCHS" --console=plain --stacktrace
 
       - name: Diagnose build failure
-        if: failure()
+        if: failure() || cancelled()
         run: |
           free -h || true
           sudo dmesg 2>/dev/null | grep -iE 'out of memory|oom-kill|killed process' | tail -20 || true

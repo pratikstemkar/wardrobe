@@ -17,9 +17,6 @@
  *   in a mobile browser), so the download size is what matters; native code
  *   compresses by roughly half. The cost is a larger on-device footprint, since
  *   Android must extract the libraries instead of mmapping them.
- * - Gradle/Kotlin daemon memory — the template's 2 GB heap / 512 MB metaspace
- *   is tight once R8 runs over Skia + Reanimated, and OOMs show up as slow
- *   builds that die in unrelated tasks.
  * - R8 keep rules — Reanimated and react-native-worklets ship proguard files
  *   but don't wire them as `consumerProguardFiles`, and Skia ships none. The
  *   prebuild template only copies Reanimated's first two lines. The rest is
@@ -37,11 +34,10 @@ const path = require("path");
 const GRADLE_PROPERTIES = {
   "android.enableMinifyInReleaseBuilds": "true",
   "expo.useLegacyPackaging": "true",
-  // Sized for a private-repo GitHub runner (2 vCPU, ~7 GB RAM), which also has
-  // to fit the CMake/clang processes compiling Skia/Reanimated/worklets. 4 GB +
-  // 2 GB metaspace for Gradle plus a 2 GB Kotlin daemon got the job killed.
-  "org.gradle.jvmargs": "-Xmx3g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError",
-  "kotlin.daemon.jvmargs": "-Xmx1g -XX:MaxMetaspaceSize=512m",
+  // Gradle/Kotlin daemon memory is deliberately left at the template default
+  // (2 GB heap). The private-repo runner has ~7.7 GB, and the clang processes
+  // compiling Skia/Reanimated/worklets need most of what's left: raising the
+  // JVM heaps (4g+2g, then 3g+1g) got the job OOM-killed mid native build.
 };
 
 const PROGUARD_MARKER = "# @wardrobe/with-android-release-size";
