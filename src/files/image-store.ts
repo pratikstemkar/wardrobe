@@ -94,16 +94,15 @@ export function createImageStore(options: {
     uri: string,
     format: ImageFormat,
   ): Promise<ImportedImages> {
-    const fullUri = await processor.process(uri, {
-      maxSize: FULL_MAX_SIZE,
-      quality: FULL_QUALITY,
-      format,
-    });
-    const thumbUri = await processor.process(uri, {
-      maxSize: THUMBNAIL_MAX_SIZE,
-      quality: THUMBNAIL_QUALITY,
-      format,
-    });
+    // Both renditions are independent native work — run them concurrently.
+    const [fullUri, thumbUri] = await Promise.all([
+      processor.process(uri, { maxSize: FULL_MAX_SIZE, quality: FULL_QUALITY, format }),
+      processor.process(uri, {
+        maxSize: THUMBNAIL_MAX_SIZE,
+        quality: THUMBNAIL_QUALITY,
+        format,
+      }),
+    ]);
 
     const imagePath = imageRelativePath(id, format);
     const thumbnailPath = thumbnailRelativePath(id, format);

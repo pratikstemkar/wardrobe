@@ -7,6 +7,7 @@ import {
   cropRgba,
   downscale,
   hasTransparentPixel,
+  resizeToLongEdge,
 } from "@/files/imaging/raster";
 import type { MaskImage } from "@/files/imaging/types";
 
@@ -112,5 +113,25 @@ describe("raster", () => {
     expect(hasTransparentPixel(opaque)).toBe(false);
     opaque.data[3] = 0;
     expect(hasTransparentPixel(opaque)).toBe(true);
+  });
+});
+
+describe("resizeToLongEdge", () => {
+  it("never upscales an image that already fits", () => {
+    expect(resizeToLongEdge(1080, 810, 1600)).toBeNull();
+    expect(resizeToLongEdge(1600, 1200, 1600)).toBeNull();
+  });
+
+  it("caps the long edge of a landscape image", () => {
+    expect(resizeToLongEdge(4000, 3000, 1600)).toEqual({ width: 1600, height: 1200 });
+  });
+
+  it("caps the height (not the width) of a portrait image", () => {
+    expect(resizeToLongEdge(3000, 4000, 1600)).toEqual({ width: 1200, height: 1600 });
+    expect(resizeToLongEdge(3000, 4000, 512)).toEqual({ width: 384, height: 512 });
+  });
+
+  it("ignores empty sizes", () => {
+    expect(resizeToLongEdge(0, 0, 512)).toBeNull();
   });
 });

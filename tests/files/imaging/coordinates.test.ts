@@ -6,7 +6,6 @@ import {
   resizeCropRect,
   viewRectToImage,
 } from "@/files/imaging/coordinates";
-import { renderCheckerOverlay } from "@/files/imaging/preview";
 import type { MaskImage } from "@/files/imaging/types";
 
 describe("coordinates", () => {
@@ -80,25 +79,5 @@ describe("coordinates", () => {
       width: 24,
       height: 24,
     });
-  });
-});
-
-describe("preview overlay", () => {
-  it("paints removed pixels with checker colours and keeps others transparent", () => {
-    const mask: MaskImage = { width: 2, height: 2, data: Uint8Array.from([0, 255, 0, 0]) };
-    const overlay = renderCheckerOverlay(mask, { maxSize: 2, cell: 1 });
-    expect(overlay.width).toBe(2);
-    expect(overlay.height).toBe(2);
-    // pixel 0 kept → transparent
-    expect(overlay.data[3]).toBe(0);
-    // pixel 1 removed → opaque checker colour
-    expect(overlay.data[7]).toBe(255);
-  });
-
-  it("downscales the overlay to the preview cap", () => {
-    const mask: MaskImage = { width: 100, height: 50, data: new Uint8Array(5000).fill(255) };
-    const overlay = renderCheckerOverlay(mask, { maxSize: 50, cell: 4 });
-    expect(overlay.width).toBe(50);
-    expect(overlay.height).toBe(25);
   });
 });

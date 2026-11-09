@@ -37,14 +37,12 @@ Automatic (model-based) removal is out of scope for now — see §8.
 ```
 pick (allowsEditing: false)
   └─ ImageEditor
-       ├─ load source → ImageManipulator.resize(≤EDITED_MAX_SIZE)
-       │                 .renderAsync() → saveAsync({ format: PNG, base64: true })
-       ├─ fast-png decode → RGBA (Uint8Array)
+       ├─ load source → ImageManipulator (decode + EXIF, resize ≤EDITED_MAX_SIZE)
+       │                 → saveAsync(JPEG) → Skia decode → readPixels → RGBA
        ├─ user edits → mask (Uint8Array, one byte per pixel; 0 = keep, 255 = remove)
-       ├─ applyMask   → set alpha 0 where mask ≠ 0
-       ├─ contentBounds (auto-trim) + cropRgba
-       ├─ fast-png encode → PNG bytes
-       ├─ write cache file (expo-file-system File API)
+       │               shown as an Alpha_8 Skia image (no encode per edit)
+       ├─ nothing erased → native crop of the working JPEG (or use it as-is)
+       ├─ otherwise applyMask → cropRgba → Skia encodeToBytes(PNG) → cache file
        └─ return { uri, hasTransparency, width, height }
   └─ imageStore.importFrom(uri, id, format)   // png when hasTransparency
 ```
@@ -54,51 +52,43 @@ editor keeps the JPEG path and the result is byte-identical in spirit to today.
 
 ### 3.1 Choosing a working resolution
 
-Editing happens at most at `EDITED_MAX_SIZE` (1080 px on the long edge). This is
-deliberately below the stored cap (`FULL_MAX_SIZE` 1600): decoding/encoding a
-large PNG in JS is the dominant cost when the editor opens and saves, and 1080px
-is ample for a wardrobe photo. The magic wand flood-fills a downscaled copy
-(`WAND_MAX_SIZE` 384) and upscales the selection back, so a tap stays snappy.
-Brush rasterisation, the checkerboard preview and the final composite are
-O(pixels) and run once per stroke / export.
+Editing happens at most at `EDITED_MAX_SIZE` (1080 px on the long edge), below
+the stored cap (`FULL_MAX_SIZE` 1600), so brush/wand maths on the ~1 MP mask stay
+instant. All decoding and encoding is native (manipulator + Skia); JS only
+touches pixels for the mask maths and the final composite. The magic wand
+flood-fills a downscaled copy (`WAND_MAX_SIZE` 384) and upscales the selection
+back. A brush stroke is stamped into the mask **once, on release**.
 
 ## 4. Pure modules (`src/files/imaging/`)
 
 | Module | Responsibility |
 |---|---|
-| `types.ts` | `RgbaImage`, `MaskImage`, `CropRect`, `BrushStroke`, `RemovalOperation` |
-| `raster.ts` | `createRgba`, `applyMask`, `cropRgba`, `contentBounds`, `cloneRgba`, `hasTransparentPixel`, `downscale` |
-| `mask.ts` | `createMask`, `stampBrush`, `floodSelect` (tolerance), `mergeSelection`, `setMaskValues`, `maskHasRemovals` |
-| `preview.ts` | `renderCheckerOverlay` — checkerboard where pixels were removed |
-| `coordinates.ts` | `containRect`, `mapTouchToImage`, `imageRectToView`, `viewRectToImage`, `resizeCropRect` |
-| `png.ts` | `pngToRgba` (1–4 channels, 8/16-bit), `rgbaToPngInput` |
-| `base64.ts` | `bytesToBase64` (Hermes has no reliable `btoa`) |
+| `types.ts` | `RgbaImage`, `MaskImage`, `CropRect`, `BrushStroke`, `MaskValue`, `RemovalOperation` |
+| `raster.ts` | `createRgba`, `applyMask`, `cropRgba`, `contentBounds`, `cloneRgba`, `hasTransparentPixel`, `downscale`, `resizeToLongEdge` |
+| `mask.ts` | `createMask`, `stampBrush` (erase or restore), `stampSegments`, `splitPointBuffer`, `floodSelect`, `mergeSelection`, `applyOperation` / `revertOperation`, `maskHasRemovals` |
+| `coordinates.ts` | `containRect`, `cropZoomLayout`, `mapTouchToImage`, `imageRectToView`, `viewRectToImage`, `resizeCropRect` |
+| `colors.ts` | `dominantColors` (in-store colour detection) |
 
 `RgbaImage` is `{ width, height, data: Uint8Array }` with RGBA order.
 `MaskImage` has one byte per pixel: `0` keeps the pixel, non-zero removes it.
-An undo entry stores the `Uint32Array` of pixel offsets that a brush stroke or
-wand tap flipped from 0 → 255, so undo/redo is exact and cheap.
+An undo entry stores the `Uint32Array` of pixel offsets an edit changed plus the
+`value` it wrote (`255` erase/wand, `0` restore); undo writes the opposite value,
+so undo/redo is exact and cheap.
 
-## 5. Expo adapter (`src/files/expo-image-editor.ts`)
+## 5. Expo/Skia adapter (`src/files/expo-image-editor.ts`)
 
-Thin, mirrors `expo-image-store.ts`:
+- `loadForEditing(uri, size)` → manipulator decode (with a decode-size hint),
+  resize on the *decoded* long edge (Android can report pre-EXIF picker sizes)
+  → JPEG → `Skia.Image.MakeImageFromEncoded` → `readPixels` (RGBA, unpremul).
+  Returns `{ raster, image, uri }`: pixels for the maths, an `SkImage` to draw,
+  and the working JPEG for crop-only saves.
+- `maskToImage(mask)` → `Alpha_8` `SkImage` straight from the mask bytes.
+- `saveEditedImage(image)` → Skia `MakeImage` → `encodeToBytes(PNG)` → cache file.
+- `saveCroppedImage(uri, rect)` → native manipulator crop (nothing erased).
+- `loadRaster(uri, size, max)` → small RGBA raster (in-store colour detection).
 
-- `loadForEditing(uri, size)` → manipulator (decode/EXIF/downscale/PNG) → `File.bytes`
-  → `fast-png` decode → `pngToRgba`.
-- `saveEditedImage(image)` → `fast-png` encode → cache `File` → `{ uri, width, height }`.
-- `maskOverlayDataUri(mask)` → `fast-png`-encoded checkerboard as a `data:` URI,
-  rendered over the photo to show the removed area as transparency.
-
-`fast-png` (pure JS, fflate-based) is used for decode/encode. `upng-js` is the
-documented fallback if `fast-png` misbehaves under Hermes.
-
-**Hermes text-encoding note:** `fast-png` → `iobuffer` runs `new TextEncoder()`
-at module load, and Expo's winter runtime provides only a **UTF-8-only**
-`TextDecoder` (it throws `RangeError: Unknown encoding: latin1`). `fast-png`
-also does `new TextDecoder('latin1')` for PNG tEXt chunks. So
-`src/files/imaging/text-encoding.ts` installs a `TextEncoder` when missing and
-**wraps** the runtime `TextDecoder` so unsupported labels fall back to our
-decoder. `fast-png` is then imported lazily only *after* this runs.
+This replaced the old `fast-png` + base64 + TextDecoder-polyfill stack, which
+decoded/encoded PNGs in JS on open, after every edit and on save.
 
 ## 6. Storage changes
 
@@ -115,31 +105,37 @@ decoder. `fast-png` is then imported lazily only *after* this runs.
 
 ## 7. UI (`src/features/image-editor/`)
 
-- `use-image-editor.ts` — state machine: tool (`crop` | `brush` | `wand`), brush
-  size, wand tolerance, crop rect, removal history (undo / redo), preview overlay,
-  transient notices and export.
-- `image-editor.tsx` — full-screen editor. The source photo is laid out
-  immediately from the picker dimensions (the pixel buffer loads behind a
-  non-blocking "Preparing photo…" caption), so opening feels instant. Gestures
-  use React Native's raw responder props (`onResponderGrant/Move/Release`).
-  The committed removals are previewed by a checkerboard overlay image, while the
-  **in-progress brush drag is drawn live with `react-native-svg`** so the eraser
-  follows the finger without any JS re-encode. Crop handles sit in an
-  un-clipped layer with a dimmed surround.
+- `use-image-editor.ts` — state machine: tool (`erase` | `restore` | `wand` |
+  `crop`), brush size, wand tolerance, crop rect, edit history (undo / redo),
+  the mask `SkImage`, transient notices and export. `commitStroke(buffer,
+  radius, mode)` receives a finished drag from the canvas.
+- `editor-canvas.tsx` — Skia canvas + Gesture Handler. Drawn in image-pixel
+  space inside one transformed group: backdrop → layer[photo, mask (`dstOut`),
+  strokes]. The live stroke, brush cursor and pinch-zoom are Reanimated shared
+  values on the UI thread, so a drag never re-renders React; released strokes
+  stay drawn as "pending" paths until the new mask image lands (no flicker).
+  Gesture Handler reports touches relative to the canvas even outside it, so an
+  off-image point breaks the stroke (this fixed the Android bug where dragging
+  below the photo erased near its top — `locationY` was relative to the view
+  under the finger).
+- `brush-size-slider.tsx` — drag slider with ± buttons and a size preview.
+- `image-editor.tsx` — layout, crop handles (plain views on top), overlay
+  buttons and toolbar. The photo is shown from the picker dimensions while
+  pixels decode.
 
-Toolbar: tool switch, size / tolerance stepper, **Undo**, **Redo**, **Auto-trim**
-(crop tool), **Zoom to crop** (crop tool), **Reset**, **Skip**, **Use photo** and
-**Discard**.
+Toolbar: **Erase · Restore · Wand · Crop**, brush-size slider / tolerance
+stepper, **Undo**, **Redo**, **Reset**, **Skip**, **Use photo**, **Discard**.
+Over the canvas: **hold to compare** with the original, **backdrop** cycle
+(checkerboard / white / dark, colours from `EDITOR_COLORS` in `palettes.ts`) and
+**reset zoom** while zoomed.
 
-- **Wand** has a `Keep tapped` / `Remove tapped` toggle. Default `Keep` floods the
-  tapped region and removes everything else (a one-tap cut-out); `Remove` floods
-  and removes just the tapped region. Runs on a downscaled copy for speed; a tap
-  that changes nothing reports it.
+- **Erase / Restore** paint with one finger; **pinch** (1×–6×, focal-anchored,
+  two-finger pan) zooms for detail. A second finger cancels the stroke in
+  progress instead of painting. A brush cursor ring shows the size.
+- **Wand** has a `Keep tapped` / `Remove tapped` toggle; taps are ignored while a
+  fill is running.
 - **Crop zoom** scales the image so the crop rectangle fills the viewport
-  (`cropZoomLayout`), re-fitting live as the corners are dragged. The crop handles
-  sit in an un-clipped layer above the image.
-- **Erase** follows the finger via an SVG path; a stroke is broken when the finger
-  leaves the image so re-entering elsewhere never paints a line across it.
+  (`cropZoomLayout`); pinch-zoom is disabled in crop mode.
 
 Feedback: a spinner covers the image while the wand/save is working, and a
 transient caption reports what happened (e.g. "Nothing to trim yet — remove the
@@ -168,19 +164,20 @@ colour-similar region and removes it in one action.
 
 ## 9. Testing
 
-- `tests/files/imaging/*` (node): brush stamping, wand flood fill + tolerance,
-  mask application, crop, content bounds, coordinate/crop maths, PNG
-  normalisation and base64.
+- `tests/files/imaging/*` (node): erase/restore stamping, stroke segments and
+  breaks, undo/redo operations, wand flood fill + tolerance, mask application,
+  crop, content bounds, long-edge resize, coordinate/crop maths.
 - `tests/files/image-paths.test.ts` and `tests/files/image-store.test.ts`: PNG
   variants + old-format cleanup on replace.
-- `tests/app/image-editor.test.tsx` (jest-expo): toolbar render, tool switching,
-  skip, and the `onDone` export path.
+- `tests/app/image-editor.test.tsx` (jest-expo, Skia canvas mocked): tool
+  switching incl. Restore, skip/discard, JPEG fast path, PNG export after an
+  erase, undo/redo state, off-image strokes, compare and backdrop controls.
 
 ## 10. Risks
 
 | Risk | Mitigation |
 |---|---|
-| JS-thread cost on ~1 MP images (wand + PNG encode) | explicit-stack flood fill; `EDITED_MAX_SIZE` cap; debounced preview; async save with progress indicator |
-| `fast-png` under Hermes (TextDecoder / deflate) | uses `fflate` + `iobuffer` only; validated by bundling; `upng-js` fallback documented |
+| JS-thread cost on ~1 MP images | native decode/encode (Skia); one stamp per stroke; wand on a 384px copy; `EDITED_MAX_SIZE` cap |
+| Skia/Reanimated/RNGH API churn | all three are Expo SDK modules bundled in Expo Go; pinned via `bunx expo install` |
 | Gesture/coordinate errors across aspect ratios | Isolated, unit-tested `coordinates.ts` |
 | Old jpg↔png file left behind on replace | Post-commit deletion + guarded orphan sweep |

@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 
+import { resizeToLongEdge } from "./imaging/raster";
 import {
   createImageStore,
   type ImageFileSystem,
@@ -36,12 +37,18 @@ const expoFileSystem: ImageFileSystem = {
   toUri: (relativePath) => new File(Paths.document, relativePath).uri,
 };
 
-/** Resize + compression via expo-image-manipulator's context API. */
+/**
+ * Resize + compression via expo-image-manipulator's context API. The long edge
+ * is capped at `maxSize`; smaller images are never upscaled (an edited 1080px
+ * cut-out stays 1080px, and portrait photos are limited by their height).
+ */
 const expoImageProcessor: ImageProcessor = {
   process: async (uri, { maxSize, quality, format }) => {
-    const context = ImageManipulator.manipulate(uri);
-    context.resize({ width: maxSize });
-    const image = await context.renderAsync();
+    const decoded = await ImageManipulator.manipulate(uri).renderAsync();
+    const target = resizeToLongEdge(decoded.width, decoded.height, maxSize);
+    const image = target
+      ? await ImageManipulator.manipulate(decoded).resize(target).renderAsync()
+      : decoded;
     const result = await image.saveAsync({
       compress: quality,
       format: format === "png" ? SaveFormat.PNG : SaveFormat.JPEG,
