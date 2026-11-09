@@ -121,3 +121,21 @@ export function downscale(image: RgbaImage, maxSize: number): RgbaImage {
   }
   return out;
 }
+
+/**
+ * Target size for scaling an image so its long edge is at most `maxSize`.
+ * Returns `null` when the image already fits — callers never upscale.
+ */
+export function resizeToLongEdge(
+  width: number,
+  height: number,
+  maxSize: number,
+): { width: number; height: number } | null {
+  const longest = Math.max(width, height);
+  if (width <= 0 || height <= 0 || longest <= maxSize) return null;
+  const scale = maxSize / longest;
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}

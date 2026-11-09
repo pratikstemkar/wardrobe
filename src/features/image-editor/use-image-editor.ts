@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { SkImage } from "@shopify/react-native-skia";
 
 import {
   loadForEditing,
-  maskOverlayDataUri,
+  maskToImage,
+  saveCroppedImage,
   saveEditedImage,
 } from "@/files/expo-image-editor";
 import type { ImageFormat } from "@/files/image-paths";
 import {
   applyMask,
+  applyOperation,
   clampRect,
   cloneRgba,
   contentBounds,
@@ -17,11 +20,12 @@ import {
   floodSelect,
   hasTransparentPixel,
   maskExceptSelection,
+  maskHasRemovals,
   mergeSelection,
-  setMaskValues,
-  stampBrush,
+  revertOperation,
+  splitPointBuffer,
+  stampSegments,
   upscaleSelection,
-  type BrushStroke,
   type CropRect,
   type MaskImage,
   type Point,
@@ -29,7 +33,7 @@ import {
   type RgbaImage,
 } from "@/files/imaging";
 
-export type EditorTool = "crop" | "brush" | "wand";
+export type EditorTool = "erase" | "restore" | "wand" | "crop";
 export type WandMode = "keep" | "remove";
 
 export interface ImageEditorSource {
@@ -46,36 +50,31 @@ export interface EditedImage {
   height: number;
 }
 
-/**
- * The in-progress brush drag, rendered live as SVG. `segments` lets a stroke be
- * broken when the finger leaves the image, so re-entering elsewhere doesn't
- * paint a straight line across it.
- */
-export interface LiveStroke {
-  segments: Point[][];
-  radius: number;
-}
-
 type Status = "loading" | "ready" | "saving" | "error";
 
-const MIN_BRUSH = 6;
-const MAX_BRUSH = 120;
+export const MIN_BRUSH = 4;
+export const MAX_BRUSH = 120;
 const MIN_TOLERANCE = 0;
 const MAX_TOLERANCE = 160;
 /** The magic wand flood-fills this downscaled copy, then upscales the result. */
 const WAND_MAX_SIZE = 384;
 
+/** True when `rect` covers the whole image. */
+export function isFullRect(rect: CropRect, width: number, height: number): boolean {
+  return rect.x === 0 && rect.y === 0 && rect.width === width && rect.height === height;
+}
+
 /**
  * Editor state machine for crop + manual background removal
  * (docs/IMAGE_EDITOR.md). Pixel maths live in `src/files/imaging`; this hook
- * only orchestrates loading, the removal history and export.
+ * orchestrates loading, the edit history and export.
  *
  * Performance notes:
- * - The source photo is laid out immediately from the picker dimensions; the
- *   pixel buffer loads in the background so the screen never blocks on a
- *   full-screen spinner.
- * - The checkerboard overlay is regenerated only on discrete changes (stroke
- *   end, wand, undo/redo), never per touch move; the live drag is an SVG path.
+ * - Brush drags never touch React state: the canvas draws the live path on the
+ *   UI thread and hands the whole stroke over once, on release
+ *   (`commitStroke`), where it is stamped into the mask in a single pass.
+ * - The mask is shown as an `Alpha_8` Skia image built directly from its bytes,
+ *   so committing an edit costs a buffer copy, not a PNG encode.
  */
 export function useImageEditor(source: ImageEditorSource) {
   const validSourceSize = source.width > 0 && source.height > 0;
@@ -87,48 +86,52 @@ export function useImageEditor(source: ImageEditorSource) {
   const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(
     validSourceSize ? { width: source.width, height: source.height } : null,
   );
-  const [previewUri, setPreviewUri] = useState<string | null>(null);
-  const [liveStroke, setLiveStroke] = useState<LiveStroke | null>(null);
+  const [photo, setPhoto] = useState<SkImage | null>(null);
+  const [maskImage, setMaskImage] = useState<SkImage | null>(null);
   const [crop, setCrop] = useState<CropRect>({ x: 0, y: 0, width: 0, height: 0 });
 
-  const [tool, setTool] = useState<EditorTool>("brush");
+  const [tool, setTool] = useState<EditorTool>("erase");
   const [wandMode, setWandMode] = useState<WandMode>("keep");
   const [brushSize, setBrushSizeState] = useState(32);
   const [tolerance, setToleranceState] = useState(40);
 
-  const [maskVersion, bumpMask] = useReducer((n: number) => n + 1, 0);
   const [historyState, setHistoryState] = useState({ index: 0, length: 0 });
 
   const baseRef = useRef<RgbaImage | null>(null);
   const baseSmallRef = useRef<RgbaImage | null>(null);
+  const workingUriRef = useRef<string | null>(null);
   const maskRef = useRef<MaskImage | null>(null);
   const historyRef = useRef<RemovalOperation[]>([]);
   const indexRef = useRef(0);
-  const strokeRef = useRef<{ last: Point | null; changed: number[]; radius: number } | null>(
-    null,
-  );
+  const busyRef = useRef(false);
 
   const canUndo = historyState.index > 0;
   const canRedo = historyState.index < historyState.length;
-  const hasRemovals = historyState.index > 0;
   const ready = status === "ready";
+
+  const refreshMask = useCallback(() => {
+    const mask = maskRef.current;
+    setMaskImage(mask ? maskToImage(mask) : null);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     loadForEditing(source.uri, { width: source.width, height: source.height })
-      .then((image) => {
+      .then(({ raster, image, uri }) => {
         if (cancelled) return;
-        baseRef.current = image;
-        baseSmallRef.current = downscale(image, WAND_MAX_SIZE);
-        maskRef.current = createMask(image.width, image.height);
+        baseRef.current = raster;
+        baseSmallRef.current = downscale(raster, WAND_MAX_SIZE);
+        workingUriRef.current = uri;
+        maskRef.current = createMask(raster.width, raster.height);
         historyRef.current = [];
         indexRef.current = 0;
-        setDimensions({ width: image.width, height: image.height });
-        setCrop({ x: 0, y: 0, width: image.width, height: image.height });
-        const minSide = Math.min(image.width, image.height);
-        setBrushSizeState(clamp(Math.round(minSide * 0.05), MIN_BRUSH, MAX_BRUSH));
+        setPhoto(image);
+        setDimensions({ width: raster.width, height: raster.height });
+        setCrop({ x: 0, y: 0, width: raster.width, height: raster.height });
+        const minSide = Math.min(raster.width, raster.height);
+        setBrushSizeState(clamp(Math.round(minSide * 0.04), MIN_BRUSH, MAX_BRUSH));
         setHistoryState({ index: 0, length: 0 });
-        bumpMask();
+        setMaskImage(null);
         setStatus("ready");
       })
       .catch(() => {
@@ -141,19 +144,6 @@ export function useImageEditor(source: ImageEditorSource) {
     };
   }, [source.uri, source.width, source.height]);
 
-  // Regenerate the checkerboard overlay on discrete mask changes only.
-  useEffect(() => {
-    const mask = maskRef.current;
-    if (!mask || status !== "ready") return;
-    let cancelled = false;
-    void maskOverlayDataUri(mask).then((uri) => {
-      if (!cancelled) setPreviewUri(uri);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [maskVersion, status]);
-
   // Auto-dismiss transient notices.
   useEffect(() => {
     if (!notice) return;
@@ -161,107 +151,52 @@ export function useImageEditor(source: ImageEditorSource) {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const commit = useCallback((operation: RemovalOperation) => {
-    const history = historyRef.current;
-    history.length = indexRef.current;
-    history.push(operation);
-    indexRef.current = history.length;
-    setHistoryState({ index: indexRef.current, length: history.length });
-    bumpMask();
-  }, []);
-
-  const beginStroke = useCallback(
-    (point: Point) => {
-      const mask = maskRef.current;
-      if (!mask) return;
-      const changed: number[] = [];
-      stampBrush(mask, { points: [point], radius: brushSize }).forEach((index) =>
-        changed.push(index),
-      );
-      strokeRef.current = { last: point, changed, radius: brushSize };
-      setLiveStroke({ segments: [[point]], radius: brushSize });
+  const commit = useCallback(
+    (operation: RemovalOperation) => {
+      const history = historyRef.current;
+      history.length = indexRef.current;
+      history.push(operation);
+      indexRef.current = history.length;
+      setHistoryState({ index: indexRef.current, length: history.length });
+      refreshMask();
     },
-    [brushSize],
+    [refreshMask],
   );
 
   /**
-   * Extends the live brush drag. A `null` point means the finger left the
-   * image: the segment is broken so re-entering elsewhere does not draw a line
-   * across the photo.
+   * Stamps a finished brush drag. `buffer` is a flat `[x, y, …]` list in image
+   * pixels, with `NaN` pairs where the finger left the image.
    */
-  const extendStroke = useCallback((point: Point | null) => {
-    const mask = maskRef.current;
-    const stroke = strokeRef.current;
-    if (!mask || !stroke) return;
-
-    if (!point) {
-      if (stroke.last) {
-        stroke.last = null;
-        setLiveStroke((current) =>
-          current ? { ...current, segments: [...current.segments, []] } : current,
-        );
-      }
-      return;
-    }
-
-    if (!stroke.last) {
-      stampBrush(mask, { points: [point], radius: stroke.radius }).forEach((index) =>
-        stroke.changed.push(index),
-      );
-      stroke.last = point;
-      setLiveStroke((current) => {
-        if (!current) return current;
-        const segments = current.segments.slice();
-        segments[segments.length - 1] = [point];
-        return { ...current, segments };
-      });
-      return;
-    }
-
-    const strokePath: BrushStroke = { points: [stroke.last, point], radius: stroke.radius };
-    stampBrush(mask, strokePath).forEach((index) => stroke.changed.push(index));
-    stroke.last = point;
-    setLiveStroke((current) => {
-      if (!current) return current;
-      const segments = current.segments.slice();
-      const last = segments[segments.length - 1] ?? [];
-      segments[segments.length - 1] = [...last, point];
-      return { ...current, segments };
-    });
-  }, []);
-
-  const endStroke = useCallback(() => {
-    const stroke = strokeRef.current;
-    strokeRef.current = null;
-    setLiveStroke(null);
-    if (!stroke || stroke.changed.length === 0) return;
-    commit({ kind: "brush", indices: Uint32Array.from(stroke.changed) });
-  }, [commit]);
+  const commitStroke = useCallback(
+    (buffer: number[], radius: number, mode: "erase" | "restore") => {
+      const mask = maskRef.current;
+      if (!mask) return;
+      const value = mode === "erase" ? 255 : 0;
+      const changed = stampSegments(mask, splitPointBuffer(buffer), radius, value);
+      if (changed.length === 0) return;
+      commit({ kind: mode === "erase" ? "brush" : "restore", indices: changed, value });
+    },
+    [commit],
+  );
 
   const wandAt = useCallback(
     (point: Point) => {
       const base = baseSmallRef.current;
       const mask = maskRef.current;
-      if (!base || !mask) return;
+      // One fill at a time — rapid taps used to queue several.
+      if (!base || !mask || busyRef.current) return;
       const mode = wandMode;
-      // Yield once so the spinner paints before the (synchronous) flood fill.
+      busyRef.current = true;
       setBusy(true);
+      // Yield once so the spinner paints before the (synchronous) flood fill.
       setTimeout(() => {
         try {
           const scaleX = base.width / mask.width;
           const scaleY = base.height / mask.height;
           const selection = floodSelect(base, point.x * scaleX, point.y * scaleY, tolerance);
-          const full = upscaleSelection(
-            selection,
-            base.width,
-            base.height,
-            mask.width,
-            mask.height,
-          );
+          const full = upscaleSelection(selection, base.width, base.height, mask.width, mask.height);
           const changed =
-            mode === "keep"
-              ? maskExceptSelection(mask, full)
-              : mergeSelection(mask, full);
+            mode === "keep" ? maskExceptSelection(mask, full) : mergeSelection(mask, full);
           if (changed.length === 0) {
             setNotice(
               mode === "keep"
@@ -269,12 +204,13 @@ export function useImageEditor(source: ImageEditorSource) {
                 : "Nothing left to remove there — try a lower tolerance.",
             );
           } else {
-            commit({ kind: "wand", indices: changed });
+            commit({ kind: "wand", indices: changed, value: 255 });
             if (mode === "keep") {
               setNotice("Kept the tapped area; everything else was removed.");
             }
           }
         } finally {
+          busyRef.current = false;
           setBusy(false);
         }
       }, 0);
@@ -285,22 +221,20 @@ export function useImageEditor(source: ImageEditorSource) {
   const undo = useCallback(() => {
     const mask = maskRef.current;
     if (!mask || indexRef.current === 0) return;
-    const operation = historyRef.current[indexRef.current - 1];
-    setMaskValues(mask, operation.indices, 0);
+    revertOperation(mask, historyRef.current[indexRef.current - 1]);
     indexRef.current -= 1;
     setHistoryState({ index: indexRef.current, length: historyRef.current.length });
-    bumpMask();
-  }, []);
+    refreshMask();
+  }, [refreshMask]);
 
   const redo = useCallback(() => {
     const mask = maskRef.current;
     if (!mask || indexRef.current >= historyRef.current.length) return;
-    const operation = historyRef.current[indexRef.current];
-    setMaskValues(mask, operation.indices, 255);
+    applyOperation(mask, historyRef.current[indexRef.current]);
     indexRef.current += 1;
     setHistoryState({ index: indexRef.current, length: historyRef.current.length });
-    bumpMask();
-  }, []);
+    refreshMask();
+  }, [refreshMask]);
 
   const autoTrim = useCallback(() => {
     const mask = maskRef.current;
@@ -310,12 +244,7 @@ export function useImageEditor(source: ImageEditorSource) {
       setNotice("Nothing is left to keep.");
       return;
     }
-    const isFull =
-      bounds.x === 0 &&
-      bounds.y === 0 &&
-      bounds.width === mask.width &&
-      bounds.height === mask.height;
-    if (isFull) {
+    if (isFullRect(bounds, mask.width, mask.height)) {
       setNotice("Nothing to trim yet — remove the background first.");
       return;
     }
@@ -331,14 +260,13 @@ export function useImageEditor(source: ImageEditorSource) {
     historyRef.current = [];
     indexRef.current = 0;
     setCrop({ x: 0, y: 0, width: mask.width, height: mask.height });
-    setLiveStroke(null);
     setHistoryState({ index: 0, length: 0 });
-    bumpMask();
+    refreshMask();
     setNotice("Edits cleared.");
-  }, []);
+  }, [refreshMask]);
 
   const setBrushSize = useCallback(
-    (value: number) => setBrushSizeState(clamp(value, MIN_BRUSH, MAX_BRUSH)),
+    (value: number) => setBrushSizeState(clamp(Math.round(value), MIN_BRUSH, MAX_BRUSH)),
     [],
   );
   const setTolerance = useCallback(
@@ -352,16 +280,22 @@ export function useImageEditor(source: ImageEditorSource) {
     if (!base || !mask) return null;
     setStatus("saving");
     try {
-      const composited = cloneRgba(base);
-      applyMask(composited, mask);
       const clamped =
         clampRect(crop, base.width, base.height) ??
         ({ x: 0, y: 0, width: base.width, height: base.height } satisfies CropRect);
-      const isFull =
-        clamped.x === 0 &&
-        clamped.y === 0 &&
-        clamped.width === base.width &&
-        clamped.height === base.height;
+      const isFull = isFullRect(clamped, base.width, base.height);
+      const workingUri = workingUriRef.current;
+
+      // Nothing erased: no alpha to keep, so skip the pixel round-trip and let
+      // the native side crop the working JPEG (or hand it over as-is).
+      if (workingUri && !maskHasRemovals(mask)) {
+        const saved = isFull
+          ? { uri: workingUri, width: base.width, height: base.height }
+          : await saveCroppedImage(workingUri, clamped);
+        return { ...saved, format: "jpg", hasTransparency: false };
+      }
+
+      const composited = applyMask(cloneRgba(base), mask);
       const final = isFull ? composited : cropRgba(composited, clamped);
       const hasTransparency = hasTransparentPixel(final);
       const saved = await saveEditedImage(final);
@@ -379,6 +313,10 @@ export function useImageEditor(source: ImageEditorSource) {
     }
   }, [crop]);
 
+  const hasEdits =
+    historyState.index > 0 ||
+    (dimensions !== null && crop.width > 0 && !isFullRect(crop, dimensions.width, dimensions.height));
+
   return {
     status,
     ready,
@@ -386,8 +324,8 @@ export function useImageEditor(source: ImageEditorSource) {
     notice,
     busy,
     dimensions,
-    previewUri,
-    liveStroke,
+    photo,
+    maskImage,
     crop,
     setCrop,
     tool,
@@ -400,10 +338,8 @@ export function useImageEditor(source: ImageEditorSource) {
     setTolerance,
     canUndo,
     canRedo,
-    hasRemovals,
-    beginStroke,
-    extendStroke,
-    endStroke,
+    hasEdits,
+    commitStroke,
     wandAt,
     undo,
     redo,

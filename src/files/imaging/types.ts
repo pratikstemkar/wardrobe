@@ -38,10 +38,18 @@ export interface BrushStroke {
   radius: number;
 }
 
-export type RemovalKind = "brush" | "wand";
+/** Mask byte values: `255` = removed, `0` = kept. */
+export type MaskValue = 0 | 255;
 
-/** An undoable removal; `indices` are pixel offsets that flipped 0 → 255. */
+export type RemovalKind = "brush" | "restore" | "wand";
+
+/**
+ * An undoable mask edit. `indices` are the pixel offsets that changed and
+ * `value` is what they were set to (`255` for erase/wand, `0` for restore), so
+ * undo writes the opposite value back.
+ */
 export interface RemovalOperation {
   kind: RemovalKind;
   indices: Uint32Array;
+  value: MaskValue;
 }

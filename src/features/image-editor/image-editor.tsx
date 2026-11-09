@@ -8,8 +8,7 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import { Image } from "expo-image";
-import { Minus, Plus, Redo2, RotateCcw, Undo2 } from "lucide-react-native";
-import Svg, { Path } from "react-native-svg";
+import { Eye, Layers, Minimize2, Minus, Plus, Redo2, RotateCcw, Undo2 } from "lucide-react-native";
 
 import {
   containRect,
@@ -21,10 +20,14 @@ import {
   type CropRect,
   type Point,
 } from "@/files/imaging";
-import { useTheme } from "@/theme";
+import { EDITOR_COLORS, useTheme, type EditorBackdrop } from "@/theme";
 import { Button, Screen, SegmentedControl, Text } from "@/ui";
 
+import { BrushSizeSlider } from "./brush-size-slider";
+import { EditorCanvas } from "./editor-canvas";
 import {
+  MAX_BRUSH,
+  MIN_BRUSH,
   useImageEditor,
   type EditedImage,
   type EditorTool,
@@ -43,7 +46,8 @@ export interface ImageEditorProps {
 }
 
 const TOOL_OPTIONS: readonly { value: EditorTool; label: string }[] = [
-  { value: "brush", label: "Erase" },
+  { value: "erase", label: "Erase" },
+  { value: "restore", label: "Restore" },
   { value: "wand", label: "Wand" },
   { value: "crop", label: "Crop" },
 ];
@@ -53,23 +57,33 @@ const WAND_OPTIONS: readonly { value: WandMode; label: string }[] = [
   { value: "remove", label: "Remove tapped" },
 ];
 
+const BACKDROPS: readonly EditorBackdrop[] = ["checker", "light", "dark"];
+const BACKDROP_LABEL: Record<EditorBackdrop, string> = {
+  checker: "checkerboard",
+  light: "white",
+  dark: "dark",
+};
+
 const CORNERS: readonly CropHandle[] = ["nw", "ne", "sw", "se"];
 const HANDLE = 44;
-const LIVE_STROKE_COLOR = "#e6e6e6";
 
 /**
  * Full-screen crop + manual background-removal editor (docs/IMAGE_EDITOR.md).
- * Gestures use React Native's raw responder props; committed removals are shown
- * with a checkerboard overlay image, the in-progress brush drag is drawn live
- * with `react-native-svg`, and the crop tool can zoom to fill the viewport.
+ * The photo, mask and live strokes are drawn by a Skia canvas (`EditorCanvas`)
+ * whose gestures run on the UI thread; the crop handles sit on top as plain
+ * views.
  */
 export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorProps) {
   const { colors } = useTheme();
   const editor = useImageEditor(source);
-  const { dimensions, previewUri, liveStroke, crop, tool, status, ready, busy, wandMode } = editor;
+  const { dimensions, photo, maskImage, crop, tool, status, ready, busy, wandMode } = editor;
 
   const [container, setContainer] = useState({ width: 0, height: 0 });
-  const [zoom, setZoom] = useState(false);
+  const [cropZoom, setCropZoom] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const [backdrop, setBackdrop] = useState<EditorBackdrop>("checker");
+  const [zoomed, setZoomed] = useState(false);
+  const [resetZoomKey, setResetZoomKey] = useState(0);
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setContainer({ width, height });
@@ -89,14 +103,14 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
         : null,
     [dimensions, crop, container],
   );
-  const layout = zoom && tool === "crop" ? (zoomLayout ?? fitLayout) : fitLayout;
+  const layout = cropZoom && tool === "crop" ? (zoomLayout ?? fitLayout) : fitLayout;
 
   const cropDragRef = useRef<{ x: number; y: number; rect: CropRect } | null>(null);
 
   const changeTool = useCallback(
     (next: EditorTool) => {
       editor.setTool(next);
-      if (next !== "crop") setZoom(false);
+      if (next !== "crop") setCropZoom(false);
     },
     [editor],
   );
@@ -105,6 +119,14 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
     const result = await editor.finish();
     if (result) onDone(result);
   }, [editor, onDone]);
+
+  const { commitStroke, wandAt } = editor;
+  const onStroke = useCallback(
+    (buffer: number[], radius: number, mode: "erase" | "restore") =>
+      commitStroke(buffer, radius, mode),
+    [commitStroke],
+  );
+  const onWandTap = useCallback((point: Point) => wandAt(point), [wandAt]);
 
   if (!dimensions && status === "loading") {
     return (
@@ -136,17 +158,8 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
     );
   }
 
-  const scale = layout?.scale ?? 1;
   const cropRect = layout ? imageRectToView(crop, layout) : null;
-
-  /** Touch (relative to the image) → image pixels, or `null` when outside. */
-  const toImage = (event: GestureResponderEvent): Point | null => {
-    if (!layout) return null;
-    const x = event.nativeEvent.locationX / layout.scale;
-    const y = event.nativeEvent.locationY / layout.scale;
-    if (x < 0 || y < 0 || x > dimensions.width - 1 || y > dimensions.height - 1) return null;
-    return { x: Math.round(x), y: Math.round(y) };
-  };
+  const brushing = tool === "erase" || tool === "restore";
 
   const beginCropDrag = (event: GestureResponderEvent, rect: CropRect) => {
     cropDragRef.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, rect };
@@ -167,23 +180,21 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
     );
   };
 
-  const strokePath = liveStroke
-    ? liveStroke.segments
-        .filter((segment) => segment.length > 0)
-        .map((segment) => `M ${segment.map((p) => `${p.x * scale},${p.y * scale}`).join(" L ")}`)
-        .join(" ")
-    : "";
-
   const hint =
-    tool === "brush"
-      ? "Paint over the background to erase it"
-      : tool === "wand"
-        ? wandMode === "keep"
-          ? "Tap the item you want to keep"
-          : "Tap a background area to remove"
-        : zoom
-          ? "Drag the edges to adjust the crop"
-          : "Drag the corners to crop";
+    tool === "erase"
+      ? "Paint over the background to erase it · pinch to zoom"
+      : tool === "restore"
+        ? "Paint to bring back erased parts · pinch to zoom"
+        : tool === "wand"
+          ? wandMode === "keep"
+            ? "Tap the item you want to keep"
+            : "Tap a background area to remove"
+          : cropZoom
+            ? "Drag the edges to adjust the crop"
+            : "Drag the corners to crop";
+
+  const cycleBackdrop = () =>
+    setBackdrop((current) => BACKDROPS[(BACKDROPS.indexOf(current) + 1) % BACKDROPS.length]);
 
   return (
     <Screen scroll={false} bottomSpace="safe-area" contentContainerClassName="py-2">
@@ -205,75 +216,47 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
         </View>
         <Text variant="caption">{hint}</Text>
 
-        <View className="flex-1 items-center justify-center" onLayout={onLayout}>
+        <View
+          testID="editor-viewport"
+          className="flex-1 items-center justify-center"
+          onLayout={onLayout}
+        >
           {layout ? (
             <>
-              {/* Clipped image layer (handles live above it so they are never cut off). */}
-              <View
-                style={[StyleSheet.absoluteFill, { overflow: "hidden", borderRadius: 12 }]}
-              >
-                <View
-                  style={{
-                    position: "absolute",
-                    left: layout.x,
-                    top: layout.y,
-                    width: layout.width,
-                    height: layout.height,
-                  }}
-                >
-                  <Image
-                    source={{ uri: source.uri }}
-                    style={StyleSheet.absoluteFill}
-                    contentFit="fill"
+              <View style={[StyleSheet.absoluteFill, { overflow: "hidden", borderRadius: 12 }]}>
+                {photo && container.width > 0 ? (
+                  <EditorCanvas
+                    width={container.width}
+                    height={container.height}
+                    layout={layout}
+                    imageWidth={dimensions.width}
+                    imageHeight={dimensions.height}
+                    photo={photo}
+                    mask={maskImage}
+                    tool={tool}
+                    brushSize={editor.brushSize}
+                    showEdits={!comparing}
+                    backdrop={backdrop}
+                    interactive={ready && !busy}
+                    resetZoomKey={resetZoomKey}
+                    onStroke={onStroke}
+                    onWandTap={onWandTap}
+                    onZoomedChange={setZoomed}
                   />
-                  {previewUri ? (
-                    <Image
-                      source={{ uri: previewUri }}
-                      style={StyleSheet.absoluteFill}
-                      contentFit="fill"
-                      cachePolicy="none"
-                    />
-                  ) : null}
-
-                  {strokePath ? (
-                    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-                      <Path
-                        d={strokePath}
-                        fill="none"
-                        stroke={LIVE_STROKE_COLOR}
-                        strokeOpacity={0.9}
-                        strokeWidth={(liveStroke?.radius ?? 0) * 2 * scale}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </Svg>
-                  ) : null}
-
-                  {ready && tool === "brush" ? (
-                    <View
-                      style={StyleSheet.absoluteFill}
-                      onStartShouldSetResponder={() => true}
-                      onMoveShouldSetResponder={() => true}
-                      onResponderGrant={(event) => {
-                        const point = toImage(event);
-                        if (point) editor.beginStroke(point);
-                      }}
-                      onResponderMove={(event) => editor.extendStroke(toImage(event))}
-                      onResponderRelease={() => editor.endStroke()}
-                      onResponderTerminate={() => editor.endStroke()}
-                    />
-                  ) : null}
-                  {ready && tool === "wand" ? (
-                    <View
-                      style={StyleSheet.absoluteFill}
-                      onStartShouldSetResponder={() => true}
-                      onResponderGrant={(event) => {
-                        const point = toImage(event);
-                        if (point) editor.wandAt(point);
-                      }}
-                    />
-                  ) : null}
-                </View>
+                ) : (
+                  // Shown from the picker dimensions while the pixels decode.
+                  <View
+                    style={{
+                      position: "absolute",
+                      left: layout.x,
+                      top: layout.y,
+                      width: layout.width,
+                      height: layout.height,
+                    }}
+                  >
+                    <Image source={{ uri: source.uri }} style={StyleSheet.absoluteFill} contentFit="fill" />
+                  </View>
+                )}
               </View>
 
               {ready && tool === "crop" && cropRect ? (
@@ -283,18 +266,50 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
                   rect={cropRect}
                   color={colors.primary}
                   crop={crop}
-                  zoomed={zoom}
+                  zoomed={cropZoom}
                   onBegin={beginCropDrag}
                   onMove={moveCropDrag}
                 />
               ) : null}
 
+              {ready && tool !== "crop" ? (
+                <View className="absolute right-2 top-2 gap-2">
+                  <OverlayButton
+                    label="Hold to compare with the original"
+                    onPressIn={() => setComparing(true)}
+                    onPressOut={() => setComparing(false)}
+                  >
+                    <Eye size={18} color={colors.foreground} />
+                  </OverlayButton>
+                  <OverlayButton
+                    label={`Backdrop: ${BACKDROP_LABEL[backdrop]}. Tap to change`}
+                    onPress={cycleBackdrop}
+                  >
+                    <Layers size={18} color={colors.foreground} />
+                  </OverlayButton>
+                  {zoomed ? (
+                    <OverlayButton
+                      label="Reset zoom"
+                      onPress={() => setResetZoomKey((key) => key + 1)}
+                    >
+                      <Minimize2 size={18} color={colors.foreground} />
+                    </OverlayButton>
+                  ) : null}
+                </View>
+              ) : null}
+
+              {comparing ? (
+                <View className="absolute left-2 top-2 rounded-full bg-card px-3 py-1">
+                  <Text variant="caption">Original</Text>
+                </View>
+              ) : null}
+
               {(busy || status === "saving") && (
                 <View
-                  style={StyleSheet.absoluteFill}
-                  className="items-center justify-center bg-black/35"
+                  style={[StyleSheet.absoluteFill, { backgroundColor: EDITOR_COLORS.scrim }]}
+                  className="items-center justify-center"
                 >
-                  <ActivityIndicator color="#ffffff" />
+                  <ActivityIndicator color={EDITOR_COLORS.handleOutline} />
                 </View>
               )}
             </>
@@ -316,13 +331,11 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
 
         <SegmentedControl options={TOOL_OPTIONS} value={tool} onChange={changeTool} />
 
-        {tool === "brush" ? (
-          <Stepper
-            label="Brush size"
+        {brushing ? (
+          <BrushSizeSlider
             value={editor.brushSize}
-            step={4}
-            min={6}
-            max={120}
+            min={MIN_BRUSH}
+            max={MAX_BRUSH}
             onChange={editor.setBrushSize}
           />
         ) : null}
@@ -348,10 +361,10 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
               onPress={editor.autoTrim}
             />
             <Button
-              variant={zoom ? "primary" : "outline"}
+              variant={cropZoom ? "primary" : "outline"}
               className="flex-1"
-              label={zoom ? "Fit image" : "Zoom to crop"}
-              onPress={() => setZoom((value) => !value)}
+              label={cropZoom ? "Fit image" : "Zoom to crop"}
+              onPress={() => setCropZoom((value) => !value)}
             />
           </View>
         ) : null}
@@ -377,7 +390,7 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
             variant="ghost"
             label="Reset"
             icon={<RotateCcw size={16} color={colors.foreground} />}
-            disabled={!editor.hasRemovals && crop.width === dimensions.width}
+            disabled={!editor.hasEdits}
             onPress={editor.resetEdits}
           />
         </View>
@@ -396,6 +409,34 @@ export function ImageEditor({ source, onDone, onSkip, onDiscard }: ImageEditorPr
         </View>
       </View>
     </Screen>
+  );
+}
+
+function OverlayButton({
+  label,
+  children,
+  onPress,
+  onPressIn,
+  onPressOut,
+}: {
+  label: string;
+  children: React.ReactNode;
+  onPress?: () => void;
+  onPressIn?: () => void;
+  onPressOut?: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      hitSlop={6}
+      className="h-10 w-10 items-center justify-center rounded-full border border-border bg-card active:opacity-70"
+    >
+      {children}
+    </Pressable>
   );
 }
 
@@ -420,7 +461,7 @@ function CropOverlay({
 }) {
   const right = Math.max(0, width - (rect.x + rect.width));
   const bottom = Math.max(0, height - (rect.y + rect.height));
-  const dim = { backgroundColor: "rgba(0,0,0,0.45)" } as const;
+  const dim = { backgroundColor: EDITOR_COLORS.cropDim } as const;
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -487,7 +528,7 @@ function CropOverlay({
                 height: 20,
                 borderRadius: 10,
                 borderWidth: 3,
-                borderColor: "#ffffff",
+                borderColor: EDITOR_COLORS.handleOutline,
                 backgroundColor: color,
               }}
             />

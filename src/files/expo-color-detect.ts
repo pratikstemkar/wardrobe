@@ -1,4 +1,4 @@
-import { loadForEditing, type ImageSize } from "./expo-image-editor";
+import { loadRaster, type ImageSize } from "./expo-image-editor";
 import { dominantColors, type DetectedColor } from "./imaging";
 
 /**
@@ -12,6 +12,6 @@ export async function detectColorsFromUri(
   uri: string,
   size: ImageSize,
 ): Promise<DetectedColor[]> {
-  const image = await loadForEditing(uri, size, DETECT_MAX_SIZE);
+  const image = await loadRaster(uri, size, DETECT_MAX_SIZE);
   return dominantColors(image);
 }

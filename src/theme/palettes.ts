@@ -291,3 +291,24 @@ export function paletteTheme(id: PaletteId | null | undefined): PaletteTheme {
 export function paletteColors(id: PaletteId | null | undefined): Palette {
   return paletteTheme(id).colors;
 }
+
+/**
+ * Fixed, theme-independent colours for the image editor's preview. They show
+ * how a cut-out will look on a neutral backdrop, so they deliberately don't
+ * follow the active palette.
+ */
+export const EDITOR_COLORS = {
+  checkerLight: "#EBEBEB",
+  checkerDark: "#CDCDCD",
+  backdropLight: "#FFFFFF",
+  backdropDark: "#1A1A1A",
+  /** Brush cursor ring (drawn twice for contrast on any photo). */
+  cursorOuter: "#000000",
+  cursorInner: "#FFFFFF",
+  /** Handle fill/outline and the busy scrim. */
+  handleOutline: "#FFFFFF",
+  scrim: "rgba(0,0,0,0.35)",
+  cropDim: "rgba(0,0,0,0.45)",
+} as const;
+
+export type EditorBackdrop = "checker" | "light" | "dark";

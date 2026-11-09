@@ -1,4 +1,11 @@
-import type { BrushStroke, MaskImage, Point, RgbaImage } from "./types";
+import type {
+  BrushStroke,
+  MaskImage,
+  MaskValue,
+  Point,
+  RemovalOperation,
+  RgbaImage,
+} from "./types";
 
 /** Allocates an empty mask (nothing removed). */
 export function createMask(width: number, height: number): MaskImage {
@@ -10,6 +17,7 @@ function stampDisc(
   cx: number,
   cy: number,
   radius: number,
+  value: number,
   changed: number[],
 ): void {
   const { width, height, data } = mask;
@@ -27,8 +35,8 @@ function stampDisc(
       const dx = x - cx;
       if (dx * dx + dy * dy > r2) continue;
       const index = row + x;
-      if (data[index] === 0) {
-        data[index] = 255;
+      if (data[index] !== value) {
+        data[index] = value;
         changed.push(index);
       }
     }
@@ -37,16 +45,33 @@ function stampDisc(
 
 /**
  * Rasterises a brush drag onto the mask, returning the pixel offsets that
- * flipped from 0 → 255 (used for undo). Points are joined with interpolated
- * discs so fast drags don't leave gaps.
+ * changed (used for undo). Points are joined with interpolated discs so fast
+ * drags don't leave gaps.
+ *
+ * `value` is what the brush paints: `255` erases (removes pixels), `0`
+ * restores previously removed pixels.
  */
-export function stampBrush(mask: MaskImage, stroke: BrushStroke): Uint32Array {
-  const { points, radius } = stroke;
+export function stampBrush(
+  mask: MaskImage,
+  stroke: BrushStroke,
+  value: MaskValue = 255,
+): Uint32Array {
   const changed: number[] = [];
-  if (points.length === 0) return Uint32Array.from(changed);
+  stampInto(mask, stroke, value, changed);
+  return Uint32Array.from(changed);
+}
+
+function stampInto(
+  mask: MaskImage,
+  stroke: BrushStroke,
+  value: MaskValue,
+  changed: number[],
+): void {
+  const { points, radius } = stroke;
+  if (points.length === 0) return;
 
   const step = Math.max(1, radius / 2);
-  stampDisc(mask, points[0].x, points[0].y, radius, changed);
+  stampDisc(mask, points[0].x, points[0].y, radius, value, changed);
 
   for (let i = 1; i < points.length; i += 1) {
     const from = points[i - 1];
@@ -57,11 +82,49 @@ export function stampBrush(mask: MaskImage, stroke: BrushStroke): Uint32Array {
     const segments = Math.max(1, Math.ceil(distance / step));
     for (let s = 1; s <= segments; s += 1) {
       const t = s / segments;
-      stampDisc(mask, from.x + dx * t, from.y + dy * t, radius, changed);
+      stampDisc(mask, from.x + dx * t, from.y + dy * t, radius, value, changed);
     }
   }
+}
 
+/**
+ * Stamps a whole gesture in one pass. `segments` are separate polylines (the
+ * finger left the image between them), so no line is drawn across the gap.
+ * A pixel touched by several segments is only recorded once.
+ */
+export function stampSegments(
+  mask: MaskImage,
+  segments: readonly Point[][],
+  radius: number,
+  value: MaskValue = 255,
+): Uint32Array {
+  const changed: number[] = [];
+  for (const points of segments) {
+    stampInto(mask, { points, radius }, value, changed);
+  }
   return Uint32Array.from(changed);
+}
+
+/**
+ * Splits a flat `[x0, y0, x1, y1, …]` point buffer (as collected on the UI
+ * thread) into segments; a `NaN` pair marks a break where the finger left the
+ * image.
+ */
+export function splitPointBuffer(buffer: readonly number[]): Point[][] {
+  const segments: Point[][] = [];
+  let current: Point[] = [];
+  for (let i = 0; i + 1 < buffer.length; i += 2) {
+    const x = buffer[i];
+    const y = buffer[i + 1];
+    if (Number.isNaN(x) || Number.isNaN(y)) {
+      if (current.length > 0) segments.push(current);
+      current = [];
+      continue;
+    }
+    current.push({ x, y });
+  }
+  if (current.length > 0) segments.push(current);
+  return segments;
 }
 
 function colorDistance(
@@ -203,7 +266,7 @@ export function maskExceptSelection(mask: MaskImage, selection: Uint8Array): Uin
   return Uint32Array.from(changed);
 }
 
-/** Sets mask pixels at the given offsets (undo → 0, redo → 255). */
+/** Sets mask pixels at the given offsets (e.g. undo of an erase → 0). */
 export function setMaskValues(
   mask: MaskImage,
   indices: Uint32Array,
@@ -232,4 +295,14 @@ export function isPoint(value: unknown): value is Point {
     typeof (value as Point).x === "number" &&
     typeof (value as Point).y === "number"
   );
+}
+
+/** Re-applies an operation (redo). */
+export function applyOperation(mask: MaskImage, operation: RemovalOperation): void {
+  setMaskValues(mask, operation.indices, operation.value);
+}
+
+/** Reverts an operation (undo): every changed pixel returns to its old value. */
+export function revertOperation(mask: MaskImage, operation: RemovalOperation): void {
+  setMaskValues(mask, operation.indices, operation.value === 0 ? 255 : 0);
 }

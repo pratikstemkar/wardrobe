@@ -113,8 +113,9 @@ lockfile owner (`bun.lock`); npm/yarn lockfiles are not used.
 - **Update (Phase 1)**: the Reusables copy-in CLI was dropped. The design system
   is in-house (`src/ui`) built on the same NativeWind + cva + `cn` primitives, so
   the token story and restyling guarantees are unchanged. As a result
-  `react-native-reanimated` / `react-native-gesture-handler` are not installed
-  until an animation or interaction actually needs them.
+  `react-native-reanimated` / `react-native-gesture-handler` were not installed
+  until an interaction needed them (they arrived with the image editor rework,
+  ADR-012).
 - **Status**: Accepted (amended).
 
 ### ADR-005 — Backup format: ZIP (fflate) with manifest + JSON data + images
@@ -197,6 +198,20 @@ lockfile owner (`bun.lock`); npm/yarn lockfiles are not used.
   smoke test.
 - **Status**: Accepted.
 
+### ADR-012 — Native imaging for the photo editor (Skia + Gesture Handler)
+- **Context**: The Add flow's editor decoded/encoded PNGs in JS (`fast-png`) on
+  open, after every edit and on save, and tracked drags in React state — slow on
+  device. RN responder `locationY` is relative to the view under the finger on
+  Android, which mis-mapped strokes that left the photo.
+- **Decision**: `@shopify/react-native-skia` draws the photo, mask and strokes
+  and does all decode/encode natively; `react-native-gesture-handler` +
+  `react-native-reanimated` (+ `react-native-worklets`) run brush/pinch gestures
+  on the UI thread. All are Expo SDK modules included in Expo Go (ADR-001 holds).
+  The pure imaging core (`src/files/imaging`) keeps the mask maths.
+- **Consequences**: `fast-png` and its TextDecoder polyfill were removed. Still
+  fully offline; no new permissions.
+- **Status**: Accepted (2026-11-09).
+
 ## 5. Dependency list with rationale
 
 Install-time pins via `bunx expo install` unless noted; package manager is Bun
@@ -216,8 +231,9 @@ Install-time pins via `bunx expo install` unless noted; package manager is Bun
 | expo-sharing | Share the backup ZIP out of the app |
 | expo-document-picker | Pick a backup ZIP to restore |
 | expo-status-bar, expo-system-ui | Theme-consistent chrome |
-| react-native-reanimated | Required by Reusables; premium micro-animations |
-| react-native-gesture-handler | Required by Reusables/Router patterns |
+| @shopify/react-native-skia | Image editor canvas + native image decode/encode (ADR-012) |
+| react-native-reanimated, react-native-worklets | UI-thread brush/zoom state in the image editor |
+| react-native-gesture-handler | Editor brush, pinch-zoom and slider gestures |
 | react-native-safe-area-context, react-native-screens | Router/Reusables peers |
 | react-native-svg | Peer of lucide icons |
 | nativewind, tailwindcss | Token-driven styling (ADR-004) |

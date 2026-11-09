@@ -348,6 +348,16 @@ Notes / deviations
   when the finger leaves the image instead of painting the clamped edge; crop
   gained an interactive **Zoom to crop** mode that fits the cropped region to the
   viewport.
+- **Add-flow rework (2026-11-09, ADR-012):** editor moved to a Skia canvas with
+  Gesture Handler/Reanimated — native decode/encode (no more `fast-png`), live
+  strokes on the UI thread, stroke stamped once on release. New **Restore**
+  brush, **pinch-zoom**, brush cursor + size slider, **hold to compare**,
+  **backdrop** switch, and a crop-only JPEG fast path on save. Fixed: dragging
+  below the photo erased near its top (Android responder coordinates), released
+  strokes flickering back, rapid wand taps queuing fills, Reset staying disabled
+  after a height-only crop, and stored images being upscaled (1080→1600) or
+  oversized for portrait photos (processor now caps the long edge, never
+  upscales, and renders full + thumbnail in parallel).
 
 ### Colour schemes 🟢 (after Phase 8)
 
