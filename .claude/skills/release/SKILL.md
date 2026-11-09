@@ -1,13 +1,13 @@
 ---
-name: Release
+name: release
 description: Cut and publish an Android release for the Wardrobe app — choose a semver version, bump app.json, run the checks, tag vX.Y.Z, and let the Android release workflow build and attach the signed APK. Use whenever the user asks to make, cut, ship, or publish a release, or to bump the app version.
 ---
 
 # Release (Android)
 
 Publish a versioned Android APK via
-[`.github/workflows/release-android.yml`](../../.github/workflows/release-android.yml).
-The full reference is [`docs/RELEASING.md`](../../docs/RELEASING.md) — read it if
+[`.github/workflows/release-android.yml`](../../../.github/workflows/release-android.yml).
+The full reference is [`docs/RELEASING.md`](../../../docs/RELEASING.md) — read it if
 anything here is unclear.
 
 ## Versioning model
@@ -36,7 +36,7 @@ monotonic as long as versions move forward.
 2. The Android release workflow exists on `main`.
 3. Checks are green locally (CI also runs them on `main`):
    ```sh
-   bun run lint && bun run typecheck && bun test
+   bun run lint && bun run typecheck && bun run test   # not `bun test` (that skips Jest)
    ```
 
 ## Make the release
@@ -73,8 +73,8 @@ Pick the next version. For the very first release use `0.0.1`.
 5. **Verify the release and asset**:
    ```sh
    gh release view vX.Y.Z
-   gh release download vX.Y.Z --pattern 'wardrobe-*.apk' --dir /tmp/opencode/wardrobe-apk
-   ls -lh /tmp/opencode/wardrobe-apk
+   gh release download vX.Y.Z --pattern 'wardrobe-*.apk' --dir "${TMPDIR:-/tmp}/wardrobe-apk"
+   ls -lh "${TMPDIR:-/tmp}/wardrobe-apk"
    ```
    Confirm the release notes list the version and the APK is attached.
 
