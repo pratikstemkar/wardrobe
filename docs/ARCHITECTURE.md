@@ -48,7 +48,7 @@ all Expo APIs behind small interfaces so features never touch `expo-*` directly.
 
 | Area | Choice | Verified fact / assumption |
 |---|---|---|
-| Platform | Expo SDK 57 (RN 0.86.3, React 19.2.3) | ✅ Verified from local expo CLI 57.0.28 + expo versions cache (Oct 2026). SDK 58 exists but pins RN 0.88.0-**rc.4** — rejected (RC risk). |
+| Platform | Expo SDK 58 (RN 0.88.1, React 19.3.0) | ✅ Upgraded from SDK 57 on 2026-11-09 (ADR-001); `expo-doctor` 20/20. |
 | Language | TypeScript ~6.0.3, `strict: true` | ✅ Version pinned by SDK 57 relatedPackages |
 | Runtime / package manager | **Bun** 1.4.2 (`bun install`, `bunx`, `bun run`; lockfile `bun.lock`) | ✅ Verified installed. Node 26.10.0 kept as a fallback runner — ADR-011 |
 | Navigation | Expo Router (SDK-pinned via `bunx expo install`) | ⚠️ Exact major resolved at install time |
@@ -62,7 +62,7 @@ all Expo APIs behind small interfaces so features never touch `expo-*` directly.
 | Forms | React Hook Form + @hookform/resolvers (zod) | Independent package |
 | Backup zip | fflate (pure-JS zip, Expo-Go compatible) | ⚠️ Spike in Phase 8 |
 | DB test driver | sql.js (WASM SQLite, dev-only) | Safer than better-sqlite3 on Node 26 (no native compile) |
-| Tests | jest ~29.7.0 + jest-expo + @testing-library/react-native | ✅ jest version pinned by SDK 57 |
+| Tests | jest ~30.5 + jest-expo + @testing-library/react-native | ✅ jest version pinned by SDK 58 |
 
 Version policy: every `expo-*` package is installed with `bunx expo install`
 (SDK-pinned). Third-party packages are pinned to exact versions in package.json
@@ -71,12 +71,16 @@ lockfile owner (`bun.lock`); npm/yarn lockfiles are not used.
 
 ## 4. Architecture Decision Records
 
-### ADR-001 — Pin Expo SDK 57, not 58
-- **Context**: SDK 58 is available but depends on React Native `0.88.0-rc.4`.
-- **Decision**: Build on SDK 57 (RN 0.86.3 stable), Expo Go 57.
-- **Consequences**: Stable base, Expo Go development possible today. Revisit
-  SDK 58+ as a deliberate upgrade task once RN 0.88 is stable.
-- **Status**: Accepted.
+### ADR-001 — Expo SDK 58 (supersedes the original SDK 57 pin)
+- **Context**: The project started on SDK 57 because SDK 58 then depended on a
+  React Native release candidate. SDK 58 (RN 0.88) is now stable, and Expo Go
+  supports only the latest SDK, so an SDK 57 project could not be opened in
+  current Expo Go.
+- **Decision**: Upgrade to SDK 58 (RN 0.88, React 19.3, jest 30 / jest-expo 58).
+- **Consequences**: Expo Go 58 works for development. Expo Router 58 reworked
+  the tab bar props (`emitter` / `navigateToTab` replace `navigation`). Revisit
+  on each new SDK as a deliberate upgrade task.
+- **Status**: Accepted (2026-11-09).
 
 ### ADR-002 — Raw expo-sqlite + custom migration runner, not Drizzle/ORM
 - **Context**: Drizzle has an expo-sqlite driver but requires drizzle-kit

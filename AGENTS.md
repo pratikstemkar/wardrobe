@@ -4,8 +4,8 @@ This is **Wardrobe**, a local-only, offline-first wardrobe manager and daily out
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
 
-1. This project is on **Expo SDK 57** (RN 0.86, React 19.2) — confirm via `expo` in `package.json`. SDK 58 is deliberately not used (ADR-001).
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v57.0.0/`
+1. This project is on **Expo SDK 58** (RN 0.88, React 19.3) — confirm via `expo` in `package.json`. Expo Go only supports the latest SDK, so keep the project on the SDK that current Expo Go supports (ADR-001).
+2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v58.0.0/`
 3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
 
 ## Commands
@@ -77,5 +77,5 @@ Hard rules:
 
 - `ios/` and `android/` are generated (Continuous Native Generation) and git-ignored. Never create or edit them by hand — configure native behaviour in `app.json` and config plugins.
 - The dev loop is **Expo Go**, which only includes its bundled native modules. Prefer pure-JS libraries or Expo SDK modules; adding a library with custom native code means dropping Expo Go for a development build (`bunx expo run:android` or `bunx eas-cli build --profile development`) — ask before doing that.
-- Prefer recommended Expo modules over third-party libraries. Docs: https://docs.expo.dev/versions/v57.0.0/
+- Prefer recommended Expo modules over third-party libraries. Docs: https://docs.expo.dev/versions/v58.0.0/
 - EAS CLI, if needed, runs as `bunx eas-cli <command>`. Docs: https://docs.expo.dev/eas/index.md

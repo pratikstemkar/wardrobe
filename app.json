@@ -37,7 +37,8 @@
           "photosPermission": "Wardrobe needs access to your photos so you can add clothing items.",
           "cameraPermission": "Wardrobe uses the camera to photograph clothing items."
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true

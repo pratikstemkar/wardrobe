@@ -22,7 +22,7 @@ functional in airplane mode.
 
 | Area | Choice |
 |---|---|
-| Platform | Expo SDK 57 · React Native 0.86 · React 19 |
+| Platform | Expo SDK 58 · React Native 0.88 · React 19 |
 | Language | TypeScript (strict) |
 | Routing | Expo Router (routes in `src/app/`) |
 | Styling | NativeWind v4 + Tailwind CSS 3 (CSS-variable design tokens) |
@@ -88,7 +88,7 @@ unit-tested in Node against `sql.js` — no device required.
 ## Requirements
 
 - [Bun](https://bun.sh) 1.4+
-- The [Expo Go](https://expo.dev/go) app (SDK 57) on an Android device/emulator
+- The [Expo Go](https://expo.dev/go) app (SDK 58) on an Android device/emulator
   for the quickest dev loop
 
 ## Getting started

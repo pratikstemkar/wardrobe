@@ -42,8 +42,8 @@ export function HistoryList({
     <SectionList<OutfitHistoryEntry, RowSection>
       sections={data}
       keyExtractor={(entry) => entry.id}
-      ListHeaderComponent={header}
-      ListEmptyComponent={empty}
+      ListHeaderComponent={header ?? undefined}
+      ListEmptyComponent={empty ?? undefined}
       stickySectionHeadersEnabled={false}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: 24 }}

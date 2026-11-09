@@ -214,7 +214,7 @@ export function ItemForm({
           block
           label={submitLabel}
           loading={submitting}
-          onPress={handleSubmit((values) => onSubmit(values))}
+          onPress={() => void handleSubmit((values) => onSubmit(values))()}
         />
         {onCancel ? (
           <Button block variant="ghost" label="Cancel" disabled={submitting} onPress={onCancel} />
