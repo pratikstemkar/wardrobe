@@ -140,10 +140,20 @@ jobs:
           grep -q 'with-android-release-size' android/app/proguard-rules.pro
           echo "R8 on, native libs compressed, keep rules present."
 
+      # Logs free memory every 30s so a job killed mid-build (exit 143/137)
+      # shows whether the runner ran out of RAM.
       - name: Build release APK
         run: |
+          free -h
+          ( while sleep 30; do echo "[mem] $(free -m | awk '/Mem:/ {print $3 "MB used / " $7 "MB available"}')"; done ) &
           cd android
           ./gradlew :app:assembleRelease -PreactNativeArchitectures="$RN_ARCHS" --console=plain --stacktrace
+
+      - name: Diagnose build failure
+        if: failure()
+        run: |
+          free -h || true
+          sudo dmesg 2>/dev/null | grep -iE 'out of memory|oom-kill|killed process' | tail -20 || true
 
       - name: Collect APK
         id: apk

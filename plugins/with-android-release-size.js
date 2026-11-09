@@ -37,8 +37,11 @@ const path = require("path");
 const GRADLE_PROPERTIES = {
   "android.enableMinifyInReleaseBuilds": "true",
   "expo.useLegacyPackaging": "true",
-  "org.gradle.jvmargs": "-Xmx4g -XX:MaxMetaspaceSize=2g",
-  "kotlin.daemon.jvmargs": "-Xmx2g -XX:MaxMetaspaceSize=1g",
+  // Sized for a private-repo GitHub runner (2 vCPU, ~7 GB RAM), which also has
+  // to fit the CMake/clang processes compiling Skia/Reanimated/worklets. 4 GB +
+  // 2 GB metaspace for Gradle plus a 2 GB Kotlin daemon got the job killed.
+  "org.gradle.jvmargs": "-Xmx3g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError",
+  "kotlin.daemon.jvmargs": "-Xmx1g -XX:MaxMetaspaceSize=512m",
 };
 
 const PROGUARD_MARKER = "# @wardrobe/with-android-release-size";
